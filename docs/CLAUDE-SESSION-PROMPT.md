@@ -45,7 +45,7 @@ between sessions, not about replacing those rules.
 
 - State what you changed, what you ran, and the exact result. If a check did not
   run, write "not run" instead of implying it passed.
-- Keep claims smaller than or equal to the evidence. "Typecheck 0, 145/145
+- Keep claims smaller than or equal to the evidence. "Typecheck 0, 150/150
   tests" is a claim; "should work" is not.
 - Name the limits: untested UI, unverified transports, missing credentials.
 - Leave the tree clean enough that the next lane can see its own diff.
