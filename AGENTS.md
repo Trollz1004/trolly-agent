@@ -32,6 +32,9 @@ Chat and media jobs do not start when the user sends a message. The router class
 - Fresh installs start with no MCP server commands. Templates are offered for filesystem, custom agent tools, browser, Playwright, and ComfyUI MCP (`npx --yes comfyui-mcp`, no machine path).
 - New MCP templates are disconnected and stdio-only. Existing `enabled` entries may reconnect at startup only after 21+ verification; never auto-connect an unreviewed server or add machine-specific executable paths.
 - Connecting or calling an MCP tool requires 21+ verification and an explicit user action. MCP output is text-filtered in both modes; Adult sexual text needs explicit 21+ ages, and non-text output is blocked. Tool side effects can occur before output filtering. A filesystem template passes the selected root to the server; it does not sandbox arbitrary commands.
+- MCP transport is stdio or Streamable HTTP. An HTTP entry saves an http(s) URL only — no headers, tokens, or credentials — and the client has no OAuth flow, so an OAuth-protected server answers 401. JSON and SSE replies and `Mcp-Session-Id` reuse are supported.
+- Stage's persisted **MCP tools** toggle lets the selected model call connected tools through the main-process loop: one JSON `{"tool","arguments"}` call per reply, unknown names corrected with the valid list, 6 steps by default (12 at most), results clamped to 4,000 characters, and each result passed through the active text policy after the call. The call happens before that screen.
+- Mind → Lorebooks stores read-only built-ins plus user copies, each with a 2D portrait and an optional Studio VRM/GLB. A selected book is prepended to the Stage prompt; entries match by key or meaning-bearing words, activate recursively two hops deep, and cap at 8 active entries.
 
 ## Safety and Vault
 

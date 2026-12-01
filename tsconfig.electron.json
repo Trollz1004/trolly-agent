@@ -15,5 +15,5 @@
     "types": ["node"]
   },
   "include": ["electron/**/*.ts", "src/lib/**/*.ts"],
-  "exclude": ["node_modules", "dist", "rea", "src/views", "src/stores"]
+  "exclude": ["node_modules", "dist", "rea", "src/views", "src/stores", "src/lib/lorebooks.ts"]
 }

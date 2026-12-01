@@ -3,7 +3,13 @@ import type { NewActor, NewGarment, NewScene, StudioDoc } from './lib/studio-typ
 import type { AgentProfile } from './lib/agency-roster.js';
 import type { HarnessId } from './lib/harness.js';
 export type { WorldAsset, WorldDoc } from './lib/worlds.js';
-
+import type { LorebookRecord } from './lib/lorebook-types.js';
+import type {
+  OrchestrationRequest,
+  OrchestrationResult,
+  WorkflowGraphSnapshot,
+  WorkflowSessionRecord,
+} from './lib/workflow-types.js';
 export interface McpTool {
   name: string;
   description?: string;
@@ -16,6 +22,7 @@ export interface McpServerState {
   transport: 'stdio' | 'http';
   command?: string;
   args?: string[];
+  url?: string;
   enabled: boolean;
   status: 'disconnected' | 'connecting' | 'connected' | 'error';
   error?: string;
@@ -24,6 +31,9 @@ export interface McpServerState {
 }
 
 export interface OllamaModel {
+  /** Present when the model is served by ollama.com rather than this disk. */
+  cloud?: boolean;
+  remoteModel?: string;
   name: string;
   size: number;
   contextLength?: number;
@@ -85,6 +95,8 @@ export interface MindDoc {
   personas: Persona[];
   memories: Memory[];
   recipes: Recipe[];
+  /** User-made lorebooks; the six built-ins live in src/lib/lorebooks.ts. */
+  lorebooks: LorebookRecord[];
   preferences: Preferences;
 }
 
@@ -141,6 +153,31 @@ export interface TrollyBridge {
   agents: {
     list(): Promise<{ profiles: AgentProfile[]; error: string }>;
   };
+  agent: {
+    run(input: {
+      provider: HarnessId;
+      endpoint?: string;
+      model: string;
+      messages: { role: 'system' | 'user' | 'assistant'; content: string }[];
+      system?: string;
+    }): Promise<{
+      reply: string;
+      steps: { id: string; server: string; name: string; args: Record<string, unknown>; result: string }[];
+      stopped: 'final' | 'step-limit';
+    }>;
+  };
+  workflow: {
+    run(request: OrchestrationRequest): Promise<OrchestrationResult>;
+    sessions(limit?: number): Promise<WorkflowSessionRecord[]>;
+    trace(id: string): Promise<WorkflowSessionRecord | undefined>;
+    graph(): Promise<WorkflowGraphSnapshot>;
+    summary(): Promise<{
+      sessions: number;
+      nodes: number;
+      edges: number;
+      byStatus: Record<string, number>;
+    }>;
+  };
   workspace: {
     list(): Promise<WorkspaceTask[]>;
     create(input: { title: string; description?: string }): Promise<WorkspaceTask>;
@@ -172,6 +209,8 @@ export interface TrollyBridge {
     deleteMemory(id: string): Promise<void>;
     saveRecipe(payload: { id?: string; title: string; prompt: string }): Promise<Recipe>;
     deleteRecipe(id: string): Promise<void>;
+    saveLorebook(payload: Partial<LorebookRecord> & { title: string }): Promise<LorebookRecord>;
+    deleteLorebook(id: string): Promise<void>;
     readPrefs(): Promise<Preferences>;
     verifyAge(birthDate: string): Promise<Preferences>;
     setAdultContent(enabled: boolean): Promise<Preferences>;
@@ -236,7 +275,13 @@ export interface TrollyBridge {
     disconnect(id: string): Promise<McpServerState[]>;
     tools(id: string): Promise<McpTool[]>;
     call(id: string, name: string, args?: Record<string, unknown>): Promise<{ content?: { type: string; text: string }[] }>;
-    add(input: { name: string; command: string; args?: string[] }): Promise<McpServerState[]>;
+    add(input: {
+      name: string;
+      command?: string;
+      args?: string[];
+      transport?: 'stdio' | 'http';
+      url?: string;
+    }): Promise<McpServerState[]>;
     remove(id: string): Promise<McpServerState[]>;
     onChanged(cb: (servers: McpServerState[]) => void): () => void;
   };

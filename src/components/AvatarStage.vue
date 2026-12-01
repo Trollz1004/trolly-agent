@@ -1,15 +1,22 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 
 import { AvatarEngine, type AvatarFraming, type AvatarQuality } from '../lib/avatar-engine';
 import { detectEmotion, type AvatarEmotion } from '../lib/avatar-motion';
+import type { AgentProfile } from '../lib/agency-roster';
 import type { StudioGarment } from '../lib/studio-types.js';
 
 const emit = defineEmits<{
   (event: 'speaking-change', speaking: boolean): void;
+  (event: 'agent-pick', agentId: string): void;
 }>();
 
-const props = withDefaults(defineProps<{ compact?: boolean; adult?: boolean }>(), { compact: false, adult: false });
+const props = withDefaults(
+  defineProps<{ compact?: boolean; adult?: boolean; agents?: AgentProfile[]; routedAgent?: string | null }>(),
+  { compact: false, adult: false, agents: () => [], routedAgent: null },
+);
+
+const agentCount = computed(() => props.agents.length);
 
 const canvasEl = ref<HTMLCanvasElement | null>(null);
 const studioEl = ref<HTMLElement | null>(null);
@@ -107,6 +114,11 @@ async function openAvatar(file?: File) {
     dragging.value = false;
     if (fileInput.value) fileInput.value.value = '';
   }
+}
+
+function onStagePointerDown(event: PointerEvent) {
+  const agentId = engine?.pickAgent(event);
+  if (agentId) emit('agent-pick', agentId);
 }
 
 function chooseExpression(emotion: AvatarEmotion) {
@@ -248,6 +260,8 @@ defineExpose({
 });
 
 watch(() => props.adult, (adult) => applyPresentation(adult));
+watch(() => props.agents, (agents) => engine?.setAgents(agents));
+watch(() => props.routedAgent, (agentId) => engine?.setRoutedAgent(agentId ?? null));
 
 onMounted(() => {
   if (!canvasEl.value) return;
@@ -259,6 +273,8 @@ onMounted(() => {
       },
       onError: (message) => { error.value = message; },
     });
+    engine.setAgents(props.agents);
+    engine.setRoutedAgent(props.routedAgent);
     engine.setGaze(gazeEnabled.value);
     engine.setIdleAmount(idleAmount.value);
     engine.setMicSensitivity(micSensitivity.value);
@@ -306,6 +322,7 @@ onBeforeUnmount(() => {
       :class="{ 'drop-active': dragging }"
       @pointermove="updatePointer"
       @pointerleave="engine?.setPointer(0, 0)"
+      @pointerdown="onStagePointerDown"
     >
       <img v-if="customImage && props.adult" class="scene-backdrop-image" :src="customImage" alt="" />
       <canvas
@@ -328,13 +345,13 @@ onBeforeUnmount(() => {
 
       <div v-if="microphoneLive" class="live-indicator"><span /> MIC LIVE</div>
 
-      <div v-if="!modelName && !loading" class="avatar-welcome">
-        <div class="welcome-kicker">LOCAL 3D · READY TO PERFORM</div>
-        <div class="welcome-mark" aria-hidden="true"><span>T</span></div>
-        <h2>Your character. Live on stage.</h2>
-        <p>Drop in a VRM exported from VRoid Studio. Trolly will blink, breathe, watch your cursor, and move its mouth with speech.</p>
+      <div v-if="!modelName && !loading" class="avatar-welcome world-hud">
+        <div class="welcome-kicker">AGENT WORLD · LOCAL 3D · NO UPLOADS</div>
+
+        <h2>{{ agentCount }} agents on the floor</h2>
+        <p>Panda names one skill and that character steps forward. Click any character to take its seat in Stage.</p>
         <button class="btn primary avatar-load" @click="fileInput?.click()">Choose VRM or GLB</button>
-        <small>or drag the file anywhere on this stage · nothing is uploaded</small>
+        <small>or drop a VRM or GLB anywhere · nothing is uploaded</small>
       </div>
 
       <div v-if="loading" class="avatar-loading"><span class="spinner" /> Preparing your avatar…</div>
@@ -417,4 +434,10 @@ onBeforeUnmount(() => {
 .avatar-safety-cover { position: absolute; inset: 0; z-index: 8; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 24px; background: #15120f; color: #ffd21a; text-align: center; }
 .avatar-safety-cover strong { font-size: 18px; }
 .avatar-safety-cover span { max-width: 340px; color: #c1b6a6; font-size: 12px; line-height: 1.5; }
+.avatar-welcome.world-hud { inset: auto 0 52px 0; align-items: flex-start; justify-content: flex-end; text-align: left; padding: 0 20px; gap: 4px; }
+.world-hud .welcome-kicker { margin-bottom: 4px; }
+.world-hud h2 { font-size: 18px; letter-spacing: -.02em; margin: 0 0 4px; }
+.world-hud p { max-width: 340px; margin: 0 0 8px; font-size: 12px; line-height: 1.5; }
+.world-hud small { margin-top: 4px; }
+.world-hud .avatar-load { pointer-events: auto; }
 </style>

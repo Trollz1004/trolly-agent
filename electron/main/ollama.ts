@@ -10,6 +10,9 @@ export interface OllamaModel {
   size: number;
   contextLength?: number;
   family?: string;
+  /** Served by ollama.com (cloud model) rather than loaded from this disk. */
+  cloud?: boolean;
+  remoteModel?: string;
 }
 
 export interface ChatMessage {
@@ -59,6 +62,8 @@ export class OllamaClient {
       size: m.size ?? 0,
       contextLength: m.details?.context_length,
       family: m.details?.family,
+      cloud: Boolean(m.remote_host || m.remote_model),
+      remoteModel: typeof m.remote_model === 'string' ? m.remote_model : undefined,
     }));
   }
 

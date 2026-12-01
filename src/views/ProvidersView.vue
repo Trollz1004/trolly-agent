@@ -42,7 +42,7 @@ const filtered = computed(() => {
   return models.value.filter((m) => {
     if (!tagsOf(m.name).includes(category.value)) return false;
     if (pricing.value === 'Free' && /paid|api/i.test(m.name)) return false;
-    if (deployment.value === 'Local' && m.size === 0) return false;
+    if (deployment.value === 'Local' && m.cloud) return false;
     if (q && !m.name.toLowerCase().includes(q)) return false;
     return true;
   });
@@ -183,7 +183,7 @@ onMounted(load);
             · {{ tagsOf(m.name).join(' · ') }}
           </div>
         </div>
-        <span class="badge">{{ m.size === 0 ? 'cloud' : 'local' }}</span>
+        <span class="badge">{{ m.cloud ? 'cloud' : 'local' }}</span>
         <button v-if="m.size > 0" class="btn sm" :disabled="!!deleting" :aria-label="`Delete ${m.name}`" @click="deleteModel(m)">
           {{ deleting === m.name ? 'Deleting…' : 'Delete' }}
         </button>

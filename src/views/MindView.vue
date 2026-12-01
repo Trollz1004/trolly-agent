@@ -1,17 +1,22 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 
 import type { Memory, MindDoc, Persona, Preferences, Recipe } from '../env';
+import { lorebookSystemContext, type LorebookRecord } from '../lib/lorebook-types.ts';
+import { BUILT_IN_LOREBOOKS } from '../lib/lorebooks.ts';
 
-type Tab = 'Consciousness' | 'Memories' | 'Recipes' | 'Preferences';
+type Tab = 'Consciousness' | 'Lorebooks' | 'Memories' | 'Recipes' | 'Preferences';
 
-const TABS: Tab[] = ['Consciousness', 'Memories', 'Recipes', 'Preferences'];
+const TABS: Tab[] = ['Consciousness', 'Lorebooks', 'Memories', 'Recipes', 'Preferences'];
+
+const emit = defineEmits<{ (e: 'navigate', view: 'stage'): void }>();
 
 const tab = ref<Tab>('Consciousness');
 const doc = ref<MindDoc>({
   personas: [],
   memories: [],
   recipes: [],
+  lorebooks: [],
   preferences: { adultContent: false, ageVerified: false },
 });
 const status = ref('');
@@ -162,6 +167,254 @@ async function removeRecipe(id: string) {
   note('Recipe deleted');
 }
 
+/* ---------------------------------------------------------------- Lorebooks */
+
+interface DraftEntry {
+  keys: string;
+  content: string;
+}
+
+interface DraftBook {
+  id: string;
+  title: string;
+  tagline: string;
+  era: string;
+  avatar: string;
+  avatar3d: string;
+  avatarMode: '2d' | '3d';
+  story: string;
+  banter: string;
+  greeting: string;
+  entries: DraftEntry[];
+}
+
+const allBooks = computed<LorebookRecord[]>(() => [...BUILT_IN_LOREBOOKS, ...doc.value.lorebooks]);
+const selectedBookId = ref(BUILT_IN_LOREBOOKS[0]?.id ?? '');
+const selectedBook = computed(
+  () => allBooks.value.find((book) => book.id === selectedBookId.value) ?? allBooks.value[0] ?? null,
+);
+const draft = ref<DraftBook | null>(null);
+const loreError = ref('');
+const avatarBusy = ref(false);
+const avatarInput = ref<HTMLInputElement | null>(null);
+const modelInput = ref<HTMLInputElement | null>(null);
+const modelBusy = ref(false);
+
+function isCustom(book: LorebookRecord): boolean {
+  return doc.value.lorebooks.some((item) => item.id === book.id);
+}
+
+function selectBook(book: LorebookRecord) {
+  selectedBookId.value = book.id;
+  loreError.value = '';
+}
+
+function newBook() {
+  draft.value = {
+    id: '',
+    title: '',
+    tagline: '',
+    era: '',
+    avatar: '',
+    avatar3d: '',
+    avatarMode: '2d',
+    story: '',
+    banter: '',
+    greeting: '',
+    entries: [{ keys: '', content: '' }],
+  };
+  loreError.value = '';
+}
+
+function editBook(book: LorebookRecord) {
+  draft.value = {
+    id: book.id,
+    title: book.title,
+    tagline: book.tagline,
+    era: book.era,
+    avatar: book.avatar,
+    avatar3d: book.avatar3d ?? '',
+    avatarMode: book.avatarMode ?? (book.avatar3d ? '3d' : '2d'),
+    story: book.story,
+    banter: book.banter ?? '',
+    greeting: book.greeting,
+    entries: book.entries.length
+      ? book.entries.map((entry) => ({ keys: entry.keys.join(', '), content: entry.content }))
+      : [{ keys: '', content: '' }],
+  };
+  loreError.value = '';
+}
+
+function addEntry() {
+  draft.value?.entries.push({ keys: '', content: '' });
+}
+
+function removeEntry(index: number) {
+  if (!draft.value) return;
+  draft.value.entries.splice(index, 1);
+  if (!draft.value.entries.length) draft.value.entries.push({ keys: '', content: '' });
+}
+
+/** Downscale a chosen picture to a 512px JPEG so mind.json stays small. */
+async function readAvatar(file: File): Promise<string> {
+  if (!file.type.startsWith('image/')) throw new Error('Choose a PNG, JPEG, or WebP picture.');
+  if (file.size > 8 * 1024 * 1024) throw new Error('Keep the avatar under 8 MB.');
+  const source = await new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result ?? ''));
+    reader.onerror = () => reject(new Error('That file could not be read.'));
+    reader.readAsDataURL(file);
+  });
+  const image = await new Promise<HTMLImageElement>((resolve, reject) => {
+    const picture = new Image();
+    picture.onload = () => resolve(picture);
+    picture.onerror = () => reject(new Error('That file is not a readable picture.'));
+    picture.src = source;
+  });
+  const scale = Math.min(1, 512 / Math.max(image.width, image.height));
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.max(1, Math.round(image.width * scale));
+  canvas.height = Math.max(1, Math.round(image.height * scale));
+  const context = canvas.getContext('2d');
+  if (!context) throw new Error('This machine could not prepare the picture.');
+  context.drawImage(image, 0, 0, canvas.width, canvas.height);
+  return canvas.toDataURL('image/jpeg', 0.85);
+}
+
+function modelFileName(path: string): string {
+  return path ? path.split(/[\\/]/).pop() ?? path : '';
+}
+
+function fileBase64(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const value = String(reader.result ?? '');
+      resolve(value.slice(value.indexOf(',') + 1));
+    };
+    reader.onerror = () => reject(new Error('That file could not be read.'));
+    reader.readAsDataURL(file);
+  });
+}
+
+/** The 3D half of a premade lives in the Studio library, never in mind.json. */
+async function attachModel(event: Event) {
+  const file = (event.target as HTMLInputElement).files?.[0];
+  if (!file || !draft.value) return;
+  if (!/\.(vrm|glb)$/i.test(file.name)) {
+    loreError.value = 'Choose a .vrm or .glb model.';
+    return;
+  }
+  if (file.size > 300 * 1024 * 1024) {
+    loreError.value = 'Keep the model under 300 MB.';
+    return;
+  }
+  modelBusy.value = true;
+  loreError.value = '';
+  try {
+    const uploaded = await window.trolly.studio.uploadAsset({
+      name: file.name,
+      dataBase64: await fileBase64(file),
+      kind: 'model',
+    });
+    if (!draft.value) return;
+    draft.value.avatar3d = uploaded.path;
+    draft.value.avatarMode = '3d';
+    note('3D model attached');
+  } catch (err: any) {
+    loreError.value = String(err?.message ?? err);
+  } finally {
+    modelBusy.value = false;
+    if (modelInput.value) modelInput.value.value = '';
+  }
+}
+
+/** Built-ins are read-only, so offer a copy that can take a model and edits. */
+function duplicateBook(book: LorebookRecord) {
+  draft.value = {
+    id: '',
+    title: `${book.title} (mine)`,
+    tagline: book.tagline,
+    era: book.era,
+    avatar: book.avatar,
+    avatar3d: book.avatar3d ?? '',
+    avatarMode: book.avatarMode ?? (book.avatar3d ? '3d' : '2d'),
+    story: book.story,
+    banter: book.banter ?? '',
+    greeting: book.greeting,
+    entries: book.entries.map((entry) => ({ keys: entry.keys.join(', '), content: entry.content })),
+  };
+  loreError.value = '';
+}
+
+async function onAvatarPicked(event: Event) {
+  const file = (event.target as HTMLInputElement).files?.[0];
+  if (!file || !draft.value) return;
+  avatarBusy.value = true;
+  loreError.value = '';
+  try {
+    draft.value.avatar = await readAvatar(file);
+  } catch (err: any) {
+    loreError.value = String(err?.message ?? err);
+  } finally {
+    avatarBusy.value = false;
+  }
+}
+
+async function saveLorebookDraft() {
+  if (!draft.value) return;
+  loreError.value = '';
+  try {
+    const saved = await window.trolly.mind.saveLorebook({
+      id: draft.value.id || undefined,
+      title: draft.value.title,
+      tagline: draft.value.tagline,
+      era: draft.value.era,
+      avatar: draft.value.avatar,
+      avatar3d: draft.value.avatar3d || undefined,
+      avatarMode: draft.value.avatarMode,
+      story: draft.value.story,
+      banter: draft.value.banter,
+      greeting: draft.value.greeting,
+      entries: draft.value.entries
+        .map((entry) => ({
+          keys: entry.keys.split(',').map((key) => key.trim()).filter(Boolean),
+          content: entry.content,
+        }))
+        .filter((entry) => entry.content.trim()),
+    });
+    draft.value = null;
+    await load();
+    selectedBookId.value = saved.id;
+    tab.value = 'Lorebooks';
+    note('Lorebook saved');
+  } catch (err: any) {
+    loreError.value = String(err?.message ?? err);
+  }
+}
+
+async function removeLorebook(book: LorebookRecord) {
+  if (!window.confirm(`Delete "${book.title}"? This cannot be undone.`)) return;
+  await window.trolly.mind.deleteLorebook(book.id);
+  await load();
+  selectedBookId.value = BUILT_IN_LOREBOOKS[0]?.id ?? '';
+  note('Lorebook deleted');
+}
+
+function openBookInStage(book: LorebookRecord) {
+  emit('navigate', 'stage');
+  window.dispatchEvent(new CustomEvent('trolly:lorebook', { detail: book }));
+}
+
+async function copyBookContext(book: LorebookRecord) {
+  try {
+    await navigator.clipboard.writeText(lorebookSystemContext(book));
+    note('Context copied');
+  } catch (err: any) {
+    loreError.value = String(err?.message ?? err);
+  }
+}
+
 onMounted(load);
 </script>
 
@@ -210,6 +463,188 @@ onMounted(load);
         Last updated
         {{ new Date(doc.personas[doc.personas.length - 1].updatedAt).toLocaleString() }}
       </p>
+    </section>
+
+    <!-- Lorebooks -->
+    <section v-if="tab === 'Lorebooks'" class="lore">
+      <header class="lore-head">
+        <div>
+          <h2>Lorebooks</h2>
+          <p class="hint">
+            Seven ready books, each with a portrait, a story, an opening scene, and world entries.
+            Every character is an adult woman and every story stays clean. They are tuned for Trollz's stream:
+            flirty, cheeky, fake-menacing banter that drops the moment you say stop. Make your own below.
+            World-entry ideas:
+            <a class="lore-link" href="https://infiniteworlds.mywikis.wiki/wiki/Main_Page" target="_blank" rel="noreferrer">Infinite Worlds wiki</a>.
+          </p>
+        </div>
+        <button class="btn primary" @click="newBook">New lorebook</button>
+      </header>
+
+      <div class="lore-grid">
+        <button
+          v-for="book in allBooks"
+          :key="book.id"
+          class="lore-card"
+          :class="{ active: selectedBook?.id === book.id }"
+          :aria-pressed="selectedBook?.id === book.id"
+          @click="selectBook(book)"
+        >
+          <img v-if="book.avatar" class="lore-thumb" :src="book.avatar" alt="" />
+          <span v-else class="lore-thumb lore-thumb-empty">?</span>
+          <span class="lore-card-text">
+            <span class="lore-era">{{ book.era || 'Original' }}</span>
+            <span class="lore-name">{{ book.title }}</span>
+            <span class="lore-tagline">{{ book.tagline }}</span>
+            <span class="lore-meta">
+              {{ book.entries.length }} entries · {{ book.avatar3d ? '2D/3D' : '2D' }}
+              <template v-if="isCustom(book)"> · yours</template>
+            </span>
+          </span>
+        </button>
+      </div>
+
+      <article v-if="selectedBook" class="panel lore-detail">
+        <div class="lore-detail-head">
+          <img v-if="selectedBook.avatar" class="lore-portrait" :src="selectedBook.avatar" alt="" />
+          <div>
+            <div class="lore-era">{{ selectedBook.era || 'Original lorebook' }}</div>
+            <h2>{{ selectedBook.title }}</h2>
+            <p class="hint">{{ selectedBook.tagline }}</p>
+            <div class="lore-badges">
+              <span class="badge">2D portrait</span>
+              <span class="badge">{{ selectedBook.avatar3d ? '3D model attached' : '3D slot empty' }}</span>
+            </div>
+          </div>
+        </div>
+
+        <h3>The story</h3>
+        <p class="lore-story">{{ selectedBook.story }}</p>
+
+        <template v-if="selectedBook.banter">
+          <h3>Voice</h3>
+          <p class="lore-story">{{ selectedBook.banter }}</p>
+        </template>
+
+        <h3>Opening scene</h3>
+        <p class="lore-greeting">{{ selectedBook.greeting }}</p>
+
+        <h3>World entries</h3>
+        <ul class="lore-entries">
+          <li v-for="(entry, index) in selectedBook.entries" :key="index">
+            <span v-if="entry.keys.length" class="lore-keys">{{ entry.keys.join(' · ') }}</span>
+            <span>{{ entry.content }}</span>
+          </li>
+        </ul>
+
+        <div class="row" style="margin-top: 14px; flex-wrap: wrap">
+          <button class="btn primary" @click="openBookInStage(selectedBook)">Open in Stage</button>
+          <button class="btn" @click="copyBookContext(selectedBook)">Copy context</button>
+          <button v-if="!isCustom(selectedBook)" class="btn" @click="duplicateBook(selectedBook)">Make it mine</button>
+          <template v-if="isCustom(selectedBook)">
+            <button class="btn" @click="editBook(selectedBook)">Edit avatar</button>
+            <button class="btn" @click="removeLorebook(selectedBook)">Delete</button>
+          </template>
+        </div>
+      </article>
+
+      <section v-if="draft" class="panel lore-editor">
+        <h2>{{ draft.id ? 'Edit lorebook' : 'New lorebook' }}</h2>
+        <p class="hint">Only you see this. It is saved in mind.json on this machine.</p>
+
+        <div class="lore-avatar-row">
+          <img v-if="draft.avatar" class="lore-portrait" :src="draft.avatar" alt="" />
+          <div v-else class="lore-portrait lore-thumb-empty">?</div>
+          <div class="grow">
+            <div class="field">
+              <label>Avatar</label>
+              <input
+                ref="avatarInput"
+                class="input"
+                type="file"
+                accept="image/png,image/jpeg,image/webp"
+                :disabled="avatarBusy"
+                @change="onAvatarPicked"
+              />
+            </div>
+            <div class="field">
+              <label>or an https image URL</label>
+              <input v-model="draft.avatar" class="input" placeholder="https://…" />
+            </div>
+          </div>
+        </div>
+
+        <div class="field">
+          <label>3D model (VRM or GLB, kept in the Studio library)</label>
+          <div class="row" style="gap: 8px; flex-wrap: wrap">
+            <input
+              class="input grow"
+              :value="modelFileName(draft.avatar3d)"
+              readonly
+              placeholder="No 3D model attached"
+            />
+            <button class="btn sm" type="button" :disabled="modelBusy" @click="modelInput?.click()">
+              {{ draft.avatar3d ? 'Replace model' : 'Attach model' }}
+            </button>
+            <button v-if="draft.avatar3d" class="btn sm" type="button" @click="draft.avatar3d = ''">Remove</button>
+          </div>
+          <input ref="modelInput" type="file" accept=".vrm,.glb" hidden @change="attachModel" />
+        </div>
+
+        <div class="field" style="max-width: 240px">
+          <label>Stage opens with</label>
+          <select v-model="draft.avatarMode" class="input">
+            <option value="2d">2D portrait</option>
+            <option value="3d" :disabled="!draft.avatar3d">3D model</option>
+          </select>
+        </div>
+
+        <div class="row" style="gap: 10px; flex-wrap: wrap">
+          <div class="field grow">
+            <label>Title</label>
+            <input v-model="draft.title" class="input" placeholder="The Glass Orchard" />
+          </div>
+          <div class="field grow">
+            <label>Era</label>
+            <input v-model="draft.era" class="input" placeholder="Quiet fantasy" />
+          </div>
+        </div>
+
+        <div class="field">
+          <label>One-line tagline</label>
+          <input v-model="draft.tagline" class="input" placeholder="What the book is about in one sentence." />
+        </div>
+
+        <div class="field">
+          <label>Banter</label>
+          <input v-model="draft.banter" class="input" placeholder="How she teases: flirty, deadpan, fake-menacing. Never cruel." />
+        </div>
+
+        <div class="field">
+          <label>Story</label>
+          <textarea v-model="draft.story" class="textarea" rows="5" placeholder="The world, who lives in it, and what is about to change." />
+        </div>
+
+        <div class="field">
+          <label>Opening scene</label>
+          <textarea v-model="draft.greeting" class="textarea" rows="4" placeholder="The first thing the character says when the book opens in Stage." />
+        </div>
+
+        <h3>World entries</h3>
+        <p class="hint">Keys pull an entry into context when the player mentions them. Comma separated.</p>
+        <div v-for="(entry, index) in draft.entries" :key="index" class="lore-entry-row">
+          <input v-model="entry.keys" class="input" placeholder="orchard, wren, the door" aria-label="Entry keys" />
+          <textarea v-model="entry.content" class="textarea" rows="2" placeholder="What the model should know." aria-label="Entry content" />
+          <button class="btn sm" type="button" @click="removeEntry(index)">Remove</button>
+        </div>
+        <button class="btn sm" type="button" @click="addEntry">Add entry</button>
+
+        <p v-if="loreError" class="error" style="margin-top: 10px">{{ loreError }}</p>
+        <div class="row" style="margin-top: 14px">
+          <button class="btn primary" @click="saveLorebookDraft">Save lorebook</button>
+          <button class="btn" @click="draft = null">Cancel</button>
+        </div>
+      </section>
     </section>
 
     <!-- Memories -->
@@ -442,6 +877,176 @@ onMounted(load);
 .error {
   color: var(--danger);
   font-size: 12.5px;
+}
+.lore-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+.lore-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 10px;
+  margin: 16px 0 20px;
+}
+.lore-card {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  text-align: left;
+  padding: 10px;
+  background: var(--bg-panel);
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius);
+  transition: border-color 0.15s, box-shadow 0.15s, transform 0.15s;
+}
+.lore-card:hover {
+  border-color: var(--line);
+  transform: translateY(-1px);
+}
+.lore-card.active {
+  border-color: var(--accent-dim);
+  box-shadow: 0 0 0 1px var(--accent-glow), 0 8px 26px rgba(0, 0, 0, 0.35), 0 0 22px var(--accent-glow);
+}
+.lore-thumb {
+  width: 56px;
+  height: 56px;
+  border-radius: 12px;
+  object-fit: cover;
+  flex: none;
+  border: 1px solid var(--line);
+}
+.lore-thumb-empty {
+  display: grid;
+  place-items: center;
+  color: var(--text-faint);
+  font-size: 20px;
+  background: var(--bg-raised);
+}
+.lore-card-text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.lore-era {
+  font-size: 10.5px;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+.lore-name {
+  font-weight: 650;
+  font-size: 14px;
+  color: var(--text);
+}
+.lore-tagline {
+  font-size: 12px;
+  color: var(--text-dim);
+  line-height: 1.45;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.lore-meta {
+  font-size: 11px;
+  color: var(--text-faint);
+  margin-top: 3px;
+}
+.lore-detail {
+  margin-top: 6px;
+}
+.lore-detail-head {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  margin-bottom: 14px;
+}
+.lore-badges {
+  display: flex;
+  gap: 6px;
+  margin-top: 8px;
+}
+.lore-portrait {
+  width: 88px;
+  height: 88px;
+  border-radius: 14px;
+  object-fit: cover;
+  border: 1px solid var(--line);
+  flex: none;
+}
+.lore-detail h2 {
+  margin: 2px 0 4px;
+}
+.lore-detail h3 {
+  margin: 18px 0 6px;
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--text-dim);
+}
+.lore-story,
+.lore-greeting {
+  margin: 0;
+  color: var(--text);
+  line-height: 1.65;
+  white-space: pre-line;
+}
+.lore-greeting {
+  padding: 10px 12px;
+  border-left: 2px solid var(--accent-dim);
+  background: var(--accent-glow);
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+}
+.lore-entries {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 8px;
+}
+.lore-entries li {
+  padding: 8px 10px;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius-sm);
+  font-size: 12.5px;
+  color: var(--text-dim);
+  line-height: 1.55;
+}
+.lore-keys {
+  display: block;
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--accent);
+  margin-bottom: 3px;
+}
+.lore-editor {
+  margin-top: 16px;
+}
+.lore-avatar-row {
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+  margin-top: 10px;
+}
+.lore-avatar-row .field {
+  margin: 0 0 10px;
+}
+.lore-entry-row {
+  display: grid;
+  grid-template-columns: 220px 1fr auto;
+  gap: 8px;
+  align-items: start;
+  margin-bottom: 8px;
+}
+.lore-link {
+  color: var(--accent);
+}
+@media (max-width: 900px) {
+  .lore-entry-row {
+    grid-template-columns: 1fr;
+  }
 }
 .field label {
   display: block;

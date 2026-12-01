@@ -15,7 +15,9 @@ import {
   normalizeAudioLevel,
   type AvatarEmotion,
 } from './avatar-motion';
+import { AgentWorld, FORMATION_WIDTH } from './agent-world';
 import { AvatarWardrobe } from './avatar-wardrobe';
+import type { AgentProfile } from './agency-roster';
 import type { StudioGarment } from './studio-types.js';
 
 export type AvatarFraming = 'full' | 'portrait';
@@ -49,6 +51,7 @@ export class AvatarEngine {
   private readonly baseChestScale = new THREE.Vector3(1, 1, 1);
   private readonly events: EngineEvents;
   private readonly wardrobe = new AvatarWardrobe();
+  private world: AgentWorld | null = null;
   private readonly keyLight = new THREE.DirectionalLight(0xffffff, 3.2);
   private readonly rimLight = new THREE.DirectionalLight(0x7c9cf5, 2.4);
 
@@ -180,6 +183,7 @@ export class AvatarEngine {
     this.model.position.y -= bounds.min.y;
     this.model.position.z -= center.z;
     this.wardrobe.attach(this.model, this.vrm, this.modelHeight);
+    if (this.world) this.world.group.visible = false;
     this.frameModel();
     this.elapsed = 0;
     this.nextBlinkAt = 2;
@@ -189,6 +193,40 @@ export class AvatarEngine {
       ? ('authors' in meta ? meta.authors?.join(', ') : meta.author) || ''
       : '';
     return { name: file.name.replace(/\.(vrm|glb)$/i, ''), kind: vrm ? 'VRM' : 'GLB', meta: creator };
+  }
+
+  /** Build the in-world squad: one character per local agency skill. */
+  setAgents(agents: Pick<AgentProfile, 'id' | 'name'>[]) {
+    if (this.world) {
+      this.scene.remove(this.world.group);
+      this.world.dispose();
+    }
+    this.world = new AgentWorld(agents);
+    this.scene.add(this.world.group);
+    if (this.model) this.world.group.visible = false;
+    this.frameModel();
+  }
+
+  setRoutedAgent(agentId: string | null) {
+    this.world?.setRouted(agentId);
+  }
+
+  /** True while the squad, not a loaded model, is on the stage. */
+  get worldActive(): boolean {
+    return !!this.world && !this.model;
+  }
+
+  /** Which character is under the pointer, if any. */
+  pickAgent(event: PointerEvent): string | null {
+    if (!this.world || !this.world.group.visible) return null;
+    const rect = this.canvas.getBoundingClientRect();
+    const pointer = new THREE.Vector2(
+      ((event.clientX - rect.left) / Math.max(1, rect.width)) * 2 - 1,
+      -(((event.clientY - rect.top) / Math.max(1, rect.height)) * 2 - 1),
+    );
+    const raycaster = new THREE.Raycaster();
+    raycaster.setFromCamera(pointer, this.camera);
+    return this.world.pick(raycaster);
   }
 
   private removeModel() {
@@ -207,6 +245,10 @@ export class AvatarEngine {
     this.model = null;
     this.vrm = null;
     this.baseBoneRotations.clear();
+    if (this.world) {
+      this.world.group.visible = true;
+      this.frameModel();
+    }
   }
 
   setEmotion(emotion: AvatarEmotion) {
@@ -299,7 +341,21 @@ export class AvatarEngine {
     this.resize();
   }
 
+  private frameWorld() {
+    const aspect = Math.max(0.5, this.camera.aspect || 1);
+    const halfVertical = Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2));
+    const distance = Math.max(3.2, (FORMATION_WIDTH / 2) / (halfVertical * aspect * this.zoom));
+    this.camera.position.set(0, distance * 0.24, distance);
+    this.controls.target.set(0, 0.56, 0);
+    this.camera.lookAt(this.controls.target);
+    this.controls.update();
+  }
+
   private frameModel() {
+    if (this.worldActive) {
+      this.frameWorld();
+      return;
+    }
     const targetHeight = this.framing === 'portrait' ? this.modelHeight * 0.76 : this.modelHeight * 0.48;
     const visibleHeight = this.framing === 'portrait' ? this.modelHeight * 0.57 : this.modelHeight * 1.14;
     const distance = visibleHeight / (2 * Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2))) / this.zoom;
@@ -412,6 +468,10 @@ export class AvatarEngine {
   private updatePerformance(delta: number) {
     const vrm = this.vrm;
     if (!vrm) {
+      if (!this.model) {
+        this.world?.update(this.elapsed, delta, this.reducedMotion);
+        return;
+      }
       if (this.model && this.idleEnabled && !this.reducedMotion) {
         this.model.rotation.y = Math.sin(this.elapsed * 0.45) * 0.035;
       }
@@ -498,6 +558,7 @@ export class AvatarEngine {
     this.camera.aspect = width / height;
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(width, height, false);
+    if (this.worldActive) this.frameWorld();
   }
 
   snapshot(): string {
@@ -514,6 +575,7 @@ export class AvatarEngine {
     this.controls.dispose();
     this.wardrobe.dispose();
     this.removeModel();
+    this.world?.dispose();
     this.renderer.dispose();
   }
 }

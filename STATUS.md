@@ -268,7 +268,14 @@ from scratch on it.
   environment (WanGP, torch, and the model stack its install script fetches)
   was not built on this node, so no live Maestro call was made.
 - Every media prompt in the preset lorebooks is SFW by construction.
+## Pass — 2026-12-01
 
+- `npm run typecheck` — **exit 0** for Electron and Vue.
+- `npm test` — **145 passed, 0 failed** (1.1 s), including the new `mcp-agent`, `mcp-http`, `lorebooks`, `agency-pets`, and `agent-world` suites.
+- `npm run build:electron` — **exit 0**. `npm run build:renderer` — **exit 0**; Vite's chunk-size advisory remains.
+- MCP now has a stdio and a Streamable HTTP transport. Stage's **MCP tools** toggle runs the agent loop; the HTTP client accepts http(s) URLs only and refuses embedded credentials.
+- Hyper3D (`https://api.hyper3d.com/api/mcp`) is configured in Codex, not in Trolly. It requires OAuth, and its unauthenticated `initialize` returned **401**, so no live Hyper3D tool call was made from Trolly.
+- Not verified this pass: no MCP server was connected inside the running app, so the agent loop has no live end-to-end run; no VRM/GLB assets exist, so built-in lorebook premades are 2D-only; the Electron UI was not visually inspected.
 ## Verified
 
 - `node --test tests/soul-preset.test.mjs` — **4 passed, 0 failed** after the save-boundary and sealed-reload change. Saves cannot leave the data directory. Adult memory reloads only with the Vault key. Loading or saving does not run a model or apply a LoRA.
@@ -315,5 +322,6 @@ from scratch on it.
 
 - Non-Ollama providers must expose OpenAI-compatible `/models` and `/chat/completions` endpoints; credentials must be configured in that provider service. OpenCode uses OmniRoute by default rather than its native HTTP API.
 - Image attachments are disabled until local age/content classification is available; standard media checks are prompt-level only.
-- MCP transport is stdio only. New server connections require explicit action; existing config entries marked `enabled` may reconnect at startup.
+- MCP transport is stdio or Streamable HTTP; HTTP has no OAuth flow, so an OAuth-protected server answers 401. New server connections require explicit action; existing config entries marked `enabled` may reconnect at startup.
 - One selected agent profile is applied per task; this does not fan out or execute every profile.
+- The `trolly:workflow:*` runner has no renderer surface yet; it is reachable only over IPC.

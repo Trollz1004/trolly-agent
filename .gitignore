@@ -13,3 +13,11 @@ research_notes/
 # Pasted prompt scratch, not source.
 *intimate scene of a wom.txt
 *.prompt-scratch.txt
+# Provider keys stay on this machine
+.env
+.env.local
+.env.*.local
+
+# Local eval scratch and screenshot dumps stay out of the repo
+dev-eval-nov29/
+screenshots/

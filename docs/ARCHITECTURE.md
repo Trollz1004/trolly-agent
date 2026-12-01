@@ -18,7 +18,7 @@ graph TD
   subgraph Local["Local application data"]
     AG[Agent profile registry — loaded, not executed]
     W[Workspace tasks — resume fills Stage]
-    MC[MCP registry — configured stdio connections]
+    MC[MCP registry — configured stdio or HTTP connections]
   end
   AG --> D
   W --> U
@@ -42,7 +42,27 @@ The Comfy template does not connect by itself. After Connect and Director Run, c
 enabled config entries may reconnect at startup only after 21+ verification.
 Connecting and calling tools require the same verification and explicit user
 action. The filesystem template passes an explicit folder to its server; Trolly
-does not sandbox arbitrary stdio commands. HTTP MCP transports are not implemented.
+does not sandbox arbitrary stdio commands. MCP also supports Streamable HTTP:
+one http(s) URL, JSON or SSE replies, and `Mcp-Session-Id` reuse. The form saves
+no credentials and the client has no OAuth flow, so an OAuth-protected server
+answers 401.
+
+Stage's **MCP tools** toggle (persisted per device) routes a chat task through
+`runMcpAgent` in the main process. The model is asked for one JSON
+`{"tool","arguments"}` call per turn; an unknown name comes back with the valid
+list, results are clamped to 4,000 characters, and the loop stops after 6 steps
+by default (12 at most). Every result passes the active text policy after the
+call, so a server side effect cannot be undone by filtering. Stage renders each
+step in the transcript.
+
+Mind → Lorebooks stores read-only built-ins plus user copies, each with a 2D
+portrait and an optional Studio VRM/GLB. A selected book is prepended to the
+Stage system prompt; entries match by exact keys or meaning-bearing words, and
+an active entry pulls in the entries it names, two hops deep, capped at 8.
+
+`trolly:workflow:*` IPC exposes the orchestration runner (`Orchestrator` plus
+`WorkflowGraph`): worker lanes, judge scores, gates, and session traces under
+the data directory. No renderer surface calls it yet.
 
 Mind checks a full, self-reported date of birth against 21+ in memory and stores
 only the verification state and policy threshold; this is not identity

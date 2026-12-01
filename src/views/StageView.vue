@@ -6,10 +6,12 @@ import type { OllamaModel } from '../env';
 import type { AgentProfile } from '../lib/agency-roster';
 import { COMFY_MCP_MODEL } from '../lib/comfy-mcp';
 import type { HarnessId } from '../lib/harness';
+import { catalogProfileById, catalogProfilesByDivision, defaultAgentProfiles } from '../lib/agency-roster';
 import { HARNESSES } from '../lib/harness';
 import { appMode, loadMode, systemPrompt } from '../lib/mode';
 import { planRouteSteps, type TaskRoute } from '../lib/task-router';
 import { DEFAULT_VOICE, type SpeechVoice } from '../lib/voices';
+import { lorebookSystemContext, type LorebookRecord } from '../lib/lorebook-types.ts';
 
 const emit = defineEmits<{ (e: 'navigate', view: 'mcp' | 'providers' | 'artistry'): void }>();
 const props = defineProps<{ provider: HarnessId; providerEndpoint: string }>();
@@ -18,6 +20,8 @@ interface Msg {
   role: 'user' | 'assistant' | 'tool';
   name: string;
   text: string;
+  /** A rendered image or video poster returned by ComfyUI. */
+  image?: string;
 }
 
 interface RoutePreview {
@@ -45,6 +49,10 @@ const previewProviderLabel = computed(() =>
 );
 
 /* Speech: offline SAPI synthesis for replies. */
+const routedAgent = computed(() =>
+  preview.value?.route.specialist ?? (selectedAgentId.value === 'auto' ? null : selectedAgentId.value),
+);
+
 const voiceEnabled = ref(false);
 const voices = ref<SpeechVoice[]>([]);
 const voiceName = ref(DEFAULT_VOICE);
@@ -59,6 +67,8 @@ const recordedChunks = ref<Blob[]>([]);
 const models = ref<OllamaModel[]>([]);
 const selectedModel = ref('');
 const profiles = ref<AgentProfile[]>([]);
+/** Every persona from the built-in agency catalog, grouped by division. */
+const personaGroups = catalogProfilesByDivision();
 const selectedAgentId = ref(localStorage.getItem('trolly-agent-profile') ?? 'auto');
 const modelError = ref('');
 const agentError = ref('');
@@ -76,6 +86,14 @@ const DEFAULT_PERSONA = [
 
 /** The persona saved under Mind > Consciousness wins over the built-in default. */
 const persona = ref(DEFAULT_PERSONA);
+
+/** A lorebook opened from Mind; its world context rides in the system prompt. */
+const activeLorebook = ref<LorebookRecord | null>(null);
+/** A premade can be shown as its 2D portrait or as its 3D model. */
+const loreMode = ref<'2d' | '3d'>('2d');
+const loreModelNote = ref('');
+/** When on, the model may call connected MCP tools instead of only chatting. */
+const mcpAgentEnabled = ref(localStorage.getItem('trolly-mcp-agent') === 'on');
 
 /** Mirror the shared persona into this view so the composer shows it. */
 async function syncPersona() {
@@ -130,17 +148,24 @@ watch(selectedModel, (model) => {
   if (model) localStorage.setItem(`trolly-model-${props.provider}`, model);
 });
 watch(selectedAgentId, (id) => localStorage.setItem('trolly-agent-profile', id));
+watch(mcpAgentEnabled, (on) => localStorage.setItem('trolly-mcp-agent', on ? 'on' : 'off'));
+
+/** Division profile first, then any persona from the built-in catalog. */
+function findProfile(id: string | null | undefined): AgentProfile | undefined {
+  if (!id || id === 'auto') return undefined;
+  return profiles.value.find((profile) => profile.id === id) ?? catalogProfileById(id);
+}
 
 async function loadAgentProfiles() {
   try {
     const result = await window.trolly.agents.list();
-    profiles.value = result.profiles;
+    profiles.value = result.profiles.length ? result.profiles : defaultAgentProfiles();
     agentError.value = result.error;
   } catch (error: any) {
     profiles.value = [];
     agentError.value = String(error?.message ?? error);
   }
-  if (selectedAgentId.value !== 'auto' && !profiles.value.some((profile) => profile.id === selectedAgentId.value)) {
+  if (selectedAgentId.value !== 'auto' && !findProfile(selectedAgentId.value)) {
     selectedAgentId.value = 'auto';
   }
 }
@@ -279,7 +304,7 @@ async function send() {
     const model = route.model === COMFY_MCP_MODEL
       ? route.model
       : route.task === 'chat' ? selectedModel.value : route.model;
-    const selectedProfile = profiles.value.find((profile) => profile.id === selectedAgentId.value);
+    const selectedProfile = findProfile(selectedAgentId.value);
     const plannedRoute = {
       ...route,
       model,
@@ -298,6 +323,10 @@ async function send() {
   }
   await nextTick();
   logEl.value?.scrollTo({ top: logEl.value.scrollHeight });
+}
+
+function chooseAgent(agentId: string) {
+  if (findProfile(agentId)) selectedAgentId.value = agentId;
 }
 
 function stopPreview() {
@@ -320,6 +349,25 @@ async function runPreview() {
         : route.source === 'jev'
           ? `JEV · ${route.routerModel ?? 'local'}`
           : 'Router · deterministic fallback';
+      if (route.task === 'image' || route.task === 'video') {
+        messages.value.push({
+          role: 'tool',
+          name: routerName,
+          text: `Rendering ${route.task} with ${route.model}…`,
+        });
+        const result = await window.trolly.comfy.generate({
+          positive: route.prompt,
+          mode: route.task === 'video' ? 'video' : 'image',
+          filenamePrefix: route.task === 'video' ? 'trolly-video' : 'trolly-image',
+        });
+        messages.value.push({
+          role: 'tool',
+          name: 'ComfyUI',
+          text: `${route.task} ready · ${result.file}`,
+          image: result.url,
+        });
+        return;
+      }
       messages.value.push({
         role: 'tool',
         name: routerName,
@@ -332,13 +380,42 @@ async function runPreview() {
       messages.value
         .filter((m): m is Msg & { role: 'user' | 'assistant' } => m.role !== 'tool')
         .map((m) => ({ role: m.role, content: m.text }));
-    const skill = profiles.value.find((profile) => profile.id === route.specialist) ?? pending.agent;
+    const skill = findProfile(route.specialist) ?? pending.agent;
     const comfy = route.model === COMFY_MCP_MODEL
       ? ` You are ${COMFY_MCP_MODEL}. Drive Comfy only through the connected comfyui-mcp tools. Do not claim a workflow ran unless a tool result says so.`
       : '';
+    const world = activeLorebook.value
+      ? `${lorebookSystemContext(activeLorebook.value, pending.text)}\n\n`
+      : '';
     const instructions = skill
-      ? `${systemPrompt()}\n\nYou are the ${skill.name} specialist for this whole task, not an image-only router. ${skill.systemPrompt}${comfy}`
-      : `${systemPrompt()}${comfy}`;
+      ? `${world}${systemPrompt()}\n\nYou are the ${skill.name} specialist for this whole task, not an image-only router. ${skill.systemPrompt}${comfy}`
+      : `${world}${systemPrompt()}${comfy}`;
+    if (mcpAgentEnabled.value) {
+      const servers = await window.trolly.mcp.list();
+      if (servers.some((server) => server.status === 'connected')) {
+        const run = await window.trolly.agent.run({
+          provider: pending.provider,
+          endpoint: pending.endpoint,
+          model: route.model,
+          messages: history,
+          system: instructions,
+        });
+        for (const step of run.steps) {
+          messages.value.push({
+            role: 'tool',
+            name: `MCP · ${step.name}`,
+            text: `${JSON.stringify(step.args)}\n→ ${step.result.slice(0, 700)}`,
+          });
+        }
+        messages.value.push({ role: 'assistant', name: 'Trolly', text: run.reply || '(no reply)' });
+        if (run.stopped === 'step-limit') {
+          messages.value.push({ role: 'tool', name: 'MCP', text: 'Stopped at the tool-step limit.' });
+        }
+        if (voiceEnabled.value) void speakLatest();
+        return;
+      }
+    }
+
     const reply = await window.trolly.provider.chat({
       provider: pending.provider,
       endpoint: pending.endpoint,
@@ -383,6 +460,55 @@ function resumeTask(event: Event) {
   if (typeof prompt === 'string') draft.value = prompt;
 }
 
+/** Open a premade: its opening scene replaces the log, its world joins the prompt. */
+async function openLorebook(event: Event) {
+  const book = (event as CustomEvent<LorebookRecord>).detail;
+  if (!book?.title) return;
+  activeLorebook.value = book;
+  preview.value = null;
+  draft.value = '';
+  loreModelNote.value = '';
+  loreMode.value = book.avatarMode === '3d' && book.avatar3d ? '3d' : '2d';
+  messages.value = [
+    {
+      role: 'assistant',
+      name: book.title,
+      text: book.greeting || `You open "${book.title}". The story begins.`,
+    },
+  ];
+  if (loreMode.value === '3d') await loadLoreModel(book);
+}
+
+/** The 3D half of a premade lives in the Studio library, loaded on demand. */
+async function loadLoreModel(book: LorebookRecord) {
+  if (!book.avatar3d) return;
+  try {
+    const asset = await window.trolly.studio.readAsset(book.avatar3d);
+    if (activeLorebook.value?.id !== book.id) return;
+    await avatarStage.value?.loadModelData(asset.name, asset.dataBase64);
+    loreModelNote.value = `3D · ${asset.name}`;
+  } catch (reason: any) {
+    loreMode.value = '2d';
+    loreModelNote.value = `3D unavailable: ${reason?.message ?? reason}`;
+  }
+}
+
+async function setLoreMode(mode: '2d' | '3d') {
+  if (!activeLorebook.value) return;
+  if (mode === '3d' && !activeLorebook.value.avatar3d) {
+    loreModelNote.value = 'This premade has no 3D model yet. Attach one in Mind -> Lorebooks.';
+    return;
+  }
+  loreMode.value = mode;
+  if (mode === '3d') await loadLoreModel(activeLorebook.value);
+}
+
+function leaveStory() {
+  activeLorebook.value = null;
+  loreMode.value = '3d';
+  loreModelNote.value = '';
+}
+
 async function runTool(serverId: string, toolName: string, args: Record<string, unknown>) {
   messages.value.push({
     role: 'tool',
@@ -418,6 +544,7 @@ async function loadToolButtons() {
 
 onMounted(async () => {
   window.addEventListener('trolly:resume-task', resumeTask);
+  window.addEventListener('trolly:lorebook', openLorebook);
   await loadAgentProfiles();
   await loadModels();
   await syncPersona();
@@ -429,6 +556,7 @@ onMounted(async () => {
 
 onUnmounted(() => {
   window.removeEventListener('trolly:resume-task', resumeTask);
+  window.removeEventListener('trolly:lorebook', openLorebook);
   removeSpeechListener?.();
   removeMcpListener?.();
 });
@@ -437,14 +565,39 @@ onUnmounted(() => {
 <template>
   <div class="view" style="padding: 0; overflow: hidden">
   <div class="stage">
-    <AvatarStage ref="avatarStage" :adult="appMode.adult" @speaking-change="speaking = $event" />
+    <div v-if="activeLorebook && loreMode === '2d'" class="stage-visual lore-portrait-panel">
+      <img v-if="activeLorebook.avatar" :src="activeLorebook.avatar" :alt="`${activeLorebook.title} portrait`" />
+      <div class="lore-portrait-copy">
+        <div class="lore-active-era">{{ activeLorebook.era }}</div>
+        <strong>{{ activeLorebook.title }}</strong>
+        <p>{{ activeLorebook.tagline }}</p>
+        <div class="lore-portrait-actions">
+          <button class="btn sm" type="button" :disabled="!activeLorebook.avatar3d" @click="setLoreMode('3d')">
+            {{ activeLorebook.avatar3d ? 'Show 3D model' : 'No 3D model attached' }}
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <AvatarStage
+      v-show="!activeLorebook || loreMode === '3d'"
+      ref="avatarStage"
+      :adult="appMode.adult"
+      :agents="profiles"
+      :routed-agent="routedAgent"
+      @speaking-change="speaking = $event"
+      @agent-pick="chooseAgent"
+    />
 
       <section class="chat">
         <div class="chat-log" ref="logEl">
           <div v-for="(m, i) in messages" :key="i" class="msg" :class="m.role">
             <div class="msg-body">
               <div class="msg-name">{{ m.name }}</div>
-              <div class="bubble">{{ m.text }}</div>
+              <div class="bubble">
+                {{ m.text }}
+                <img v-if="m.image" class="msg-image" :src="m.image" alt="Rendered output" />
+              </div>
             </div>
           </div>
           <div v-if="busy" class="msg assistant">
@@ -483,6 +636,26 @@ onUnmounted(() => {
           </div>
         </div>
 
+        <div v-if="activeLorebook" class="lore-active">
+          <img v-if="activeLorebook.avatar" :src="activeLorebook.avatar" alt="" />
+          <span>In <strong>{{ activeLorebook.title }}</strong></span>
+          <span class="lore-active-era">{{ activeLorebook.era }}</span>
+          <div class="lore-mode">
+            <button class="btn sm" type="button" :class="{ primary: loreMode === '2d' }" @click="setLoreMode('2d')">2D</button>
+            <button
+              class="btn sm"
+              type="button"
+              :class="{ primary: loreMode === '3d' }"
+              :disabled="!activeLorebook.avatar3d"
+              @click="setLoreMode('3d')"
+            >
+              3D
+            </button>
+          </div>
+          <span v-if="loreModelNote" class="lore-mode-note">{{ loreModelNote }}</span>
+          <button class="btn sm" type="button" @click="leaveStory">Leave story</button>
+        </div>
+
         <div class="chat-input">
           <select
             v-model="selectedModel"
@@ -493,7 +666,9 @@ onUnmounted(() => {
           </select>
           <select v-model="selectedAgentId" aria-label="Agent profile">
             <option value="auto">Auto specialist</option>
-            <option v-for="profile in profiles" :key="profile.id" :value="profile.id">{{ profile.name }}</option>
+            <optgroup v-for="group in personaGroups" :key="group.id" :label="group.label">
+              <option v-for="profile in group.profiles" :key="profile.id" :value="profile.id">{{ profile.name }}</option>
+            </optgroup>
           </select>
           <div v-if="agentError" class="provider-error" role="status">{{ agentError }}</div>
           <div v-if="modelError" class="provider-error" role="status">{{ modelError }}</div>
@@ -520,6 +695,10 @@ onUnmounted(() => {
           <button class="btn sm" :disabled="speaking" @click="speakLatest">
             {{ speaking ? '…' : 'Speak' }}
           </button>
+          <label class="mcp-toggle" title="Let the model call connected MCP tools">
+            <input v-model="mcpAgentEnabled" type="checkbox" />
+            MCP tools
+          </label>
           <button class="btn primary" :disabled="busy || !selectedModel" @click="send">
             {{ busy ? '…' : 'Send' }}
           </button>
@@ -547,4 +726,60 @@ onUnmounted(() => {
 .voice-select { flex: 1; min-width: 180px; background: var(--bg-panel); border: 1px solid var(--line); border-radius: var(--radius-sm); color: var(--text); padding: 5px 8px; font-size: 12px; }
 .voice-preview { padding: 5px 10px; border: 1px solid var(--accent-dim); border-radius: 6px; color: var(--accent); font-size: 12px; }
 .voice-status { flex-basis: 100%; }
+.lore-active {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 14px 8px;
+  padding: 7px 10px;
+  border: 1px solid var(--line);
+  border-left: 2px solid var(--accent-dim);
+  border-radius: var(--radius-sm);
+  background: var(--accent-glow);
+  font-size: 12.5px;
+  color: var(--text-dim);
+}
+.lore-active img {
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  object-fit: cover;
+}
+.lore-active strong { color: var(--text); }
+.lore-active-era { color: var(--text-faint); font-size: 11px; }
+.lore-active .btn { margin-left: auto; }
+.lore-mode { display: flex; gap: 4px; }
+.lore-mode .btn { margin-left: 0; }
+.lore-mode-note { color: var(--warn); font-size: 11px; }
+.lore-portrait-panel { display: flex; flex-direction: column; }
+.lore-portrait-panel img {
+  width: 100%;
+  flex: 1;
+  min-height: 0;
+  object-fit: cover;
+  object-position: center 22%;
+}
+.lore-portrait-copy {
+  padding: 16px 18px;
+  border-top: 1px solid var(--line);
+  background: linear-gradient(180deg, transparent, rgba(0, 0, 0, 0.45));
+}
+.lore-portrait-copy strong { display: block; font-size: 18px; }
+.lore-portrait-copy p { margin: 6px 0 10px; color: var(--text-dim); font-size: 12.5px; line-height: 1.6; }
+.lore-portrait-actions { display: flex; gap: 8px; }
+.msg-image {
+  display: block;
+  max-width: 100%;
+  margin-top: 8px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+}
+.mcp-toggle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  color: var(--text-dim);
+  white-space: nowrap;
+}
 </style>

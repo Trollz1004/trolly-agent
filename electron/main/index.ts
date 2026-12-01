@@ -17,7 +17,20 @@ import { MindStore } from './mind.ts';
 import { assertAfterDarkPrompt, resolveAfterDarkOutputDir } from '../../src/lib/after-dark.ts';
 import { assertAgeVerified, assertVaultAccess } from '../../src/lib/access-policy.ts';
 import { isLocalAudioTranscriptionRequest } from '../../src/lib/audio-transcription.ts';
-import {
+import { McpSupervisor } from './mcp-supervisor.ts';
+import { OllamaClient } from './ollama.ts';
+import { ComfyClient } from './comfy.ts';
+import { AfterDarkClient } from './after-dark.ts';
+import { AfterDarkSafetyInspector } from './after-dark-safety.ts';
+import { JevTaskRouter } from './task-router.ts';
+import { StudioStore } from './studio.ts';
+import { HermesReviewer } from './hermes-review.ts';
+import { qualifyToolName, runMcpAgent, type McpToolRef } from './mcp-agent.ts';
+import { SpeechClient } from './speech.ts';
+import { MindStore } from './mind.ts';
+import { assertAfterDarkPrompt, resolveAfterDarkOutputDir } from '../../src/lib/after-dark.ts';
+import { assertAgeVerified, assertVaultAccess } from '../../src/lib/access-policy.ts';
+import { isLocalAudioTranscriptionRequest } from '../../src/lib/audio-transcription.ts';import {
   assertAdultContent21Plus,
   assertCleanPrompt,
   assertCleanResponse,
@@ -48,9 +61,24 @@ import {
 } from '../../src/lib/session-memory.ts';
 import { resolveTrollyDataPaths } from './data-paths.ts';
 import { COMFY_MCP_MODEL, comfyToolMenu } from '../../src/lib/comfy-mcp.ts';
-
+} from '../../src/lib/content-policy.ts';
+import { SessionMode, type SessionModeSnapshot } from '../../src/lib/session-mode.ts';
+import { MediaVault } from './vault.ts';
+import { GLANCE_NEWS_URL } from '../../src/lib/glance-cover.ts';
+import { harnessById } from '../../src/lib/harness.ts';
+import { AgentRegistry } from './agent-registry.ts';
+import { ProviderClient } from './provider.ts';
+import { WorkspaceStore } from './workspace.ts';
+import { resolveTrollyDataPaths } from './data-paths.ts';
+import { WorkflowGraph } from './workflow-graph.ts';
+import { Orchestrator } from './orchestrator.ts';
+import { loadEnvFiles, providerEnvCandidates } from './env.ts';
+import { COMFY_MCP_MODEL, comfyToolMenu } from '../../src/lib/comfy-mcp.ts';
 const __dirname_ = path.dirname(fileURLToPath(import.meta.url));
 const APP_ROOT = path.resolve(__dirname_, '..', '..', '..');
+
+/** Provider keys come from this machine's env files; values are never printed or persisted. */
+loadEnvFiles(providerEnvCandidates(APP_ROOT));
 
 /** App state stays in its local data directory or a user-configured override. */
 const DATA_PATHS = resolveTrollyDataPaths(app.getPath('userData'), process.env);
@@ -63,6 +91,8 @@ let supervisor: McpSupervisor | null = null;
 
 const ollama = new OllamaClient('http://127.0.0.1:11434');
 const provider = new ProviderClient();
+const workflow = new WorkflowGraph(DATA_DIR);
+const orchestrator = new Orchestrator(provider, workflow);
 const agents = new AgentRegistry(DATA_DIR);
 const workspace = new WorkspaceStore(DATA_DIR);
 const router = new JevTaskRouter('http://127.0.0.1:11434', process.env.TROLLY_PANDA_URL || 'http://127.0.0.1:48710');
@@ -102,7 +132,7 @@ const maestroMedia = new MaestroClient({
 const starters = new StarterGenerator(worlds, comfy, cloudMedia, studioMedia, maestroMedia);
 let sessionGraph: SessionGraph = emptyGraph();
 const hermes = new HermesReviewer(process.env.TROLLY_HERMES_URL || 'http://127.0.0.1:8645');
-
+const hermes = new HermesReviewer(process.env.TROLLY_HERMES_URL || 'http://127.0.0.1:8642');
 function publishMode(state: SessionModeSnapshot = contentMode.snapshot()): void {
   mainWindow?.webContents.send('trolly:mode:changed', state);
 }
@@ -336,6 +366,9 @@ function createWindow() {
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: false,
+      // The hub hosts the GitHub, Claude, Freebuff and OpenBot GUIs as webviews
+      // in this same window, so the app is one place to work instead of five.
+      webviewTag: true,
     },
   });
 
@@ -485,7 +518,63 @@ function registerIpc() {
     }
     return runChatWithPolicy(input?.messages, () => provider.chat(input));
   });
+  ipcMain.handle('trolly:agent:run', async (_e, input) => {
+    requireAgeVerified('running MCP tools');
+    const adult = contentMode.snapshot().adult;
+    const lastUser = [...(input?.messages ?? [])].reverse().find((message: any) => message.role === 'user');
+    const userText = String(lastUser?.content ?? '');
+    if (adult) assertAdultContent21Plus(userText);
+    else assertCleanPrompt(userText);
+
+    const connected = (supervisor?.listServers() ?? []).filter((server) => server.status === 'connected');
+    const tools: McpToolRef[] = [];
+    for (const server of connected) {
+      for (const tool of await (supervisor?.listTools(server.id) ?? [])) {
+        tools.push({
+          id: qualifyToolName(server.id, tool.name),
+          server: server.id,
+          name: tool.name,
+          description: String(tool.description ?? ''),
+          schema: tool.inputSchema,
+        });
+      }
+    }
+    if (!tools.length) throw new Error('Connect an MCP server with tools before running the agent.');
+
+    const result = await runMcpAgent({
+      system: String(input?.system ?? ''),
+      history: Array.isArray(input?.messages) ? input.messages : [],
+      tools,
+      chat: (messages) =>
+        provider.chat({
+          provider: input.provider,
+          endpoint: input.endpoint,
+          model: input.model,
+          messages,
+          temperature: 0.3,
+          maxTokens: 1200,
+        }),
+      callTool: async (server, name, args) => {
+        const raw = await supervisor?.callTool(server, name, args);
+        const text = (raw?.content ?? [])
+          .filter((item: any) => item?.type === 'text')
+          .map((item: any) => String(item.text))
+          .join('\n');
+        const safe = text || '(no text output)';
+        assertMcpToolOutput(safe, adult);
+        return safe;
+      },
+    });
+    if (adult) assertAdultContent21Plus(result.reply);
+    else assertCleanResponse(result.reply);
+    return result;
+  });
   ipcMain.handle('trolly:agents:list', async () => ({ profiles: agents.list(), error: agents.error() }));
+  ipcMain.handle('trolly:workflow:run', async (_e, request) => orchestrator.run(request));
+  ipcMain.handle('trolly:workflow:sessions', async (_e, limit?: number) => workflow.list(limit));
+  ipcMain.handle('trolly:workflow:trace', async (_e, id: string) => workflow.trace(id));
+  ipcMain.handle('trolly:workflow:graph', async () => ({ sessions: workflow.list(100) }));
+  ipcMain.handle('trolly:workflow:summary', async () => workflow.summary());
   ipcMain.handle('trolly:workspace:list', async () => workspace.list());
   ipcMain.handle('trolly:workspace:create', async (_e, input) => workspace.create(input));
   ipcMain.handle('trolly:workspace:status', async (_e, input) => workspace.setStatus(input.id, input.status));
@@ -545,6 +634,8 @@ function registerIpc() {
   ipcMain.handle('trolly:mind:memory:delete', async (_e, id: string) => mind.deleteMemory(id));
   ipcMain.handle('trolly:mind:recipe:save', async (_e, payload) => mind.saveRecipe(payload));
   ipcMain.handle('trolly:mind:recipe:delete', async (_e, id: string) => mind.deleteRecipe(id));
+  ipcMain.handle('trolly:mind:lorebook:save', async (_e, payload) => mind.saveLorebook(payload));
+  ipcMain.handle('trolly:mind:lorebook:delete', async (_e, id: string) => mind.deleteLorebook(id));
   ipcMain.handle('trolly:mind:prefs:read', async () => mind.readPreferences());
   ipcMain.handle('trolly:mind:prefs:verify', async (_e, birthDate: string) => mind.verifyAge(birthDate));
   ipcMain.handle('trolly:mind:prefs:adult', async (_e, enabled: boolean) => {

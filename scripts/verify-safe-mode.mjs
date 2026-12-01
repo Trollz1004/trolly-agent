@@ -1,8 +1,11 @@
 import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { chromium } from 'playwright-core';
 
-const outDir = 'D:/Trolly/data/verification';
+// No hardcoded drive: honour TROLLY_VERIFY_DIR, otherwise use the machine temp dir.
+const outDir = process.env.TROLLY_VERIFY_DIR || path.join(os.tmpdir(), 'trolly-verification');
 fs.mkdirSync(outDir, { recursive: true });
 const browser = await chromium.connectOverCDP('http://127.0.0.1:48702');
 const page = browser.contexts().flatMap((context) => context.pages()).find((candidate) => candidate.url().includes('Trolly/app'));

@@ -16,6 +16,8 @@ const template = ref<
   | 'graphify' | 'memory' | 'rea' | 'kg'
 >('filesystem');
 const serverName = ref('Filesystem');
+const transport = ref<'stdio' | 'http'>('stdio');
+const serverUrl = ref('');
 const command = ref('npx');
 const argsText = ref('--yes\n@modelcontextprotocol/server-filesystem');
 const filesystemRoot = ref('');
@@ -35,6 +37,8 @@ function applyTemplate() {
   };
   const preset = presets[template.value];
   serverName.value = preset.name;
+  transport.value = 'stdio';
+  serverUrl.value = '';
   command.value = preset.command;
   argsText.value = preset.args;
   filesystemRoot.value = '';
@@ -50,11 +54,9 @@ async function addServer() {
       if (!filesystemRoot.value.trim()) throw new Error('Choose an allowed folder for the filesystem server.');
       args.push(filesystemRoot.value.trim());
     }
-    servers.value = await window.trolly.mcp.add({
-      name: serverName.value,
-      command: command.value,
-      args,
-    });
+    servers.value = transport.value === 'http'
+      ? await window.trolly.mcp.add({ name: serverName.value, transport: 'http', url: serverUrl.value })
+      : await window.trolly.mcp.add({ name: serverName.value, transport: 'stdio', command: command.value, args });
     note(`${serverName.value}: configured, disconnected until you choose Connect`);
   } catch (err: any) {
     error.value = String(err?.message ?? err);
@@ -171,19 +173,32 @@ onMounted(refresh);
         </div>
         <div class="grid2">
           <label class="field">
+            <span>Transport</span>
+            <select v-model="transport">
+              <option value="stdio">stdio (runs a command)</option>
+              <option value="http">HTTP (server URL)</option>
+            </select>
+          </label>
+          <label v-if="transport === 'http'" class="field">
+            <span>Server URL</span>
+            <input v-model="serverUrl" required type="url" placeholder="http://127.0.0.1:3000/mcp" />
+          </label>
+          <label v-else class="field">
             <span>Command</span>
             <input v-model="command" maxlength="260" required placeholder="npx, node, python…" />
           </label>
+        </div>
+        <div v-if="transport === 'stdio'" class="grid2">
           <label v-if="template === 'filesystem'" class="field">
             <span>Allowed folder</span>
             <input v-model="filesystemRoot" required placeholder="Absolute folder path" />
           </label>
         </div>
-        <label class="field">
+        <label v-if="transport === 'stdio'" class="field">
           <span>Arguments (one per line)</span>
           <textarea v-model="argsText" rows="3" placeholder="--yes&#10;package-name" />
         </label>
-        <p class="hint">Only stdio servers are supported. This form saves configuration without connecting. Do not put secrets in arguments.</p>
+        <p class="hint">stdio servers run a local command; HTTP servers take a Streamable HTTP URL (JSON or SSE replies). This form saves configuration without connecting. Do not put secrets in arguments.</p>
         <button class="btn primary" :disabled="newServerBusy || !!configurationError">{{ newServerBusy ? 'Saving…' : 'Add server' }}</button>
       </form>
 
@@ -197,6 +212,7 @@ onMounted(refresh);
           <div class="meta">
             {{ s.transport }}
             <template v-if="s.command"> · {{ s.command }}</template>
+            <template v-if="s.url"> · {{ s.url }}</template>
             <template v-if="s.toolCount"> · {{ s.toolCount }} tools</template>
             <template v-if="s.serverInfo?.name"> · {{ s.serverInfo.name }}</template>
           </div>
@@ -206,7 +222,7 @@ onMounted(refresh);
         <button
           v-if="s.status !== 'connected'"
           class="btn sm"
-          :disabled="busy === s.id || !s.command || !!configurationError || !appMode.ageVerified"
+          :disabled="busy === s.id || (!s.command && !s.url) || !!configurationError || !appMode.ageVerified"
           @click="connect(s)"
         >
           {{ busy === s.id ? '…' : 'Connect' }}

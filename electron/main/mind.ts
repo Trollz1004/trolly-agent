@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { MINIMUM_AGE, isAtLeastMinimumAge, isValidBirthDate } from '../../src/lib/age-policy.ts';
+import { normalizeLorebook, type LorebookRecord } from '../../src/lib/lorebook-types.ts';
 
 /**
  * The agent's "mind": a persona (its consciousness), long-term memories it
@@ -55,6 +56,8 @@ export interface Mind {
   personas: Persona[];
   memories: Memory[];
   recipes: Recipe[];
+  /** User-made lorebooks. The six built-in books ship in the renderer and are not stored here. */
+  lorebooks: LorebookRecord[];
   preferences: Preferences;
 }
 
@@ -68,6 +71,7 @@ function emptyMind(): Mind {
     personas: [],
     memories: [],
     recipes: [],
+    lorebooks: [],
     preferences: { adultContent: false, ageVerified: false },
   };
 }
@@ -94,6 +98,16 @@ export class MindStore {
         personas: Array.isArray(parsed.personas) ? parsed.personas : [],
         memories: Array.isArray(parsed.memories) ? parsed.memories : [],
         recipes: Array.isArray(parsed.recipes) ? parsed.recipes : [],
+        // A hand-edited book that fails validation is dropped, not fatal.
+        lorebooks: Array.isArray(parsed.lorebooks)
+          ? parsed.lorebooks.flatMap((book: unknown) => {
+              try {
+                return [normalizeLorebook(book)];
+              } catch {
+                return [];
+              }
+            })
+          : [],
         preferences: (() => {
           const ageVerified = prefs.ageVerified === true && prefs.ageVerifiedFor === MINIMUM_AGE;
           return {
@@ -186,6 +200,26 @@ export class MindStore {
   deleteRecipe(id: string): void {
     const doc = this.read();
     doc.recipes = doc.recipes.filter((r) => r.id !== id);
+    this.write(doc);
+  }
+
+  saveLorebook(input: unknown): LorebookRecord {
+    const doc = this.read();
+    const record = normalizeLorebook(input);
+    const existing = record.id ? doc.lorebooks.find((book) => book.id === record.id) : undefined;
+    const book: LorebookRecord = { ...record, id: existing?.id ?? randomUUID() };
+    if (existing) {
+      doc.lorebooks = doc.lorebooks.map((item) => (item.id === book.id ? book : item));
+    } else {
+      doc.lorebooks.push(book);
+    }
+    this.write(doc);
+    return book;
+  }
+
+  deleteLorebook(id: string): void {
+    const doc = this.read();
+    doc.lorebooks = doc.lorebooks.filter((book) => book.id !== id);
     this.write(doc);
   }
 

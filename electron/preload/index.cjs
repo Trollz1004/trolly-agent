@@ -20,6 +20,16 @@ contextBridge.exposeInMainWorld('trolly', {
   agents: {
     list: () => ipcRenderer.invoke('trolly:agents:list'),
   },
+  agent: {
+    run: (input) => ipcRenderer.invoke('trolly:agent:run', input),
+  },
+  workflow: {
+    run: (request) => ipcRenderer.invoke('trolly:workflow:run', request),
+    sessions: (limit) => ipcRenderer.invoke('trolly:workflow:sessions', limit),
+    trace: (id) => ipcRenderer.invoke('trolly:workflow:trace', id),
+    graph: () => ipcRenderer.invoke('trolly:workflow:graph'),
+    summary: () => ipcRenderer.invoke('trolly:workflow:summary'),
+  },
   workspace: {
     list: () => ipcRenderer.invoke('trolly:workspace:list'),
     create: (input) => ipcRenderer.invoke('trolly:workspace:create', input),
@@ -37,6 +47,8 @@ contextBridge.exposeInMainWorld('trolly', {
     deleteMemory: (id) => ipcRenderer.invoke('trolly:mind:memory:delete', id),
     saveRecipe: (payload) => ipcRenderer.invoke('trolly:mind:recipe:save', payload),
     deleteRecipe: (id) => ipcRenderer.invoke('trolly:mind:recipe:delete', id),
+    saveLorebook: (payload) => ipcRenderer.invoke('trolly:mind:lorebook:save', payload),
+    deleteLorebook: (id) => ipcRenderer.invoke('trolly:mind:lorebook:delete', id),
     readPrefs: () => ipcRenderer.invoke('trolly:mind:prefs:read'),
     verifyAge: (birthDate) => ipcRenderer.invoke('trolly:mind:prefs:verify', birthDate),
     setAdultContent: (enabled) => ipcRenderer.invoke('trolly:mind:prefs:adult', enabled),

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { nextTick, onMounted, ref } from 'vue';
+import { nextTick, onMounted, onUnmounted, ref } from 'vue';
 
 import StageView from './views/StageView.vue';
 import McpView from './views/McpView.vue';
@@ -9,14 +9,13 @@ import MindView from './views/MindView.vue';
 import StudioView from './views/StudioView.vue';
 import WorkspaceView from './views/WorkspaceView.vue';
 import WorldsView from './views/WorldsView.vue';
-import FloatingPets from './components/FloatingPets.vue';
+import HubView from './views/HubView.vue';import FloatingPets from './components/FloatingPets.vue';
 import VaultPanel from './components/VaultPanel.vue';
 import { appMode, applyModeState, loadMode, setAdultMode } from './lib/mode';
 import { HARNESSES, customEndpointOrEmpty, harnessById, type HarnessId } from './lib/harness';
 
-type ViewId = 'stage' | 'worlds' | 'workspace' | 'mcp' | 'providers' | 'artistry' | 'studio' | 'mind';
-
-const view = ref<ViewId>('stage');
+type ViewId = 'stage' | 'worlds' | 'workspace' | 'mcp' | 'providers' | 'artistry' | 'studio' | 'mind' | 'hub';
+const view = ref<ViewId>('hub');
 const vaultOpen = ref(false);
 const harness = ref<HarnessId>(harnessById(localStorage.getItem('trolly-provider') ?? 'local').id);
 const providerEndpoint = ref(
@@ -26,6 +25,7 @@ const providerEndpoint = ref(
 );
 
 const NAV: { id: ViewId; label: string }[] = [
+  { id: 'hub', label: 'Hub' },
   { id: 'stage', label: 'Stage' },
   { id: 'worlds', label: 'Worlds' },
   { id: 'workspace', label: 'Workspace' },
@@ -45,13 +45,28 @@ const mcpTotal = ref(0);
 const dataDir = ref('');
 const modeBusy = ref(false);
 
-function changeProvider(event: Event) {
-  const selected = harnessById((event.target as HTMLSelectElement).value);
+function applyProvider(id: string) {
+  const selected = harnessById(id);
   harness.value = selected.id;
   providerEndpoint.value = customEndpointOrEmpty(
     localStorage.getItem(`trolly-endpoint-${selected.id}`) ?? selected.endpoint,
   );
   localStorage.setItem('trolly-provider', selected.id);
+}
+
+function changeProvider(event: Event) {
+  applyProvider((event.target as HTMLSelectElement).value);
+}
+
+/** Floating pets drive the shell through these two events. */
+function onPetProvider(event: Event) {
+  const id = (event as CustomEvent<string>).detail;
+  if (HARNESSES.some((item) => item.id === id)) applyProvider(id);
+}
+
+function onPetNavigate(event: Event) {
+  const target = (event as CustomEvent<ViewId>).detail;
+  if (NAV.some((item) => item.id === target)) view.value = target;
 }
 
 function saveProviderEndpoint(event: Event) {
@@ -124,7 +139,14 @@ onMounted(async () => {
   window.addEventListener('keydown', onCleanHotkey);
   await refreshHealth();
   window.trolly.mcp.onChanged(() => refreshHealth());
+  window.addEventListener('trolly:provider', onPetProvider);
+  window.addEventListener('trolly:navigate', onPetNavigate);
   setInterval(refreshHealth, 8000);
+});
+
+onUnmounted(() => {
+  window.removeEventListener('trolly:provider', onPetProvider);
+  window.removeEventListener('trolly:navigate', onPetNavigate);
 });
 </script>
 
@@ -235,13 +257,13 @@ onMounted(async () => {
         <span>Hides existing previews and blocks common sexual wording in chat and standard generation. ComfyUI media is not automatically classified; inspect local renders before use.</span>
       </section>
       <WorldsView v-show="view === 'worlds'" />
-      <StageView v-show="view === 'stage'" :provider="harness" :provider-endpoint="providerEndpoint" @navigate="view = $event" />
+      <HubView v-show="view === 'hub'" @navigate="view = $event" />      <StageView v-show="view === 'stage'" :provider="harness" :provider-endpoint="providerEndpoint" @navigate="view = $event" />
       <WorkspaceView v-show="view === 'workspace'" @resume="resumeWorkspaceTask" />
       <McpView v-show="view === 'mcp'" />
       <ProvidersView v-show="view === 'providers'" />
       <ArtistryView v-show="view === 'artistry'" />
       <StudioView v-show="view === 'studio'" />
-      <MindView v-show="view === 'mind'" />
+      <MindView v-show="view === 'mind'" @navigate="view = $event" />
       <VaultPanel v-if="vaultOpen" @back="vaultOpen = false" />
     </main>
     <FloatingPets />

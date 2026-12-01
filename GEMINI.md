@@ -27,7 +27,17 @@ Follow `AGENTS.md`. This file exists so Gemini loads the same rules.
 - MCP servers available here: Graphify (13 tools), REA (`npx -y rea-agents@7.0.0 setup --client hermes`, 274 tools), mcp-knowledge-graph, server-memory. Trolly's MCP supervisor is stdio only; HTTP transport is not implemented. `npx skills add` fails here with spawn EPERM - clone and copy the skill folder into the Hermes skills dir by hand.
 - The knowledge graph is Graphify, a stdio MCP server registered in Hermes (13 tools). Its artifact is `graphify-out/`, which stays uncommitted and skips `.env` files as sensitive.
 - If you change behavior, update `AGENTS.md`, `CLAUDE.md`, and this file before the commit.
+- MCP is stdio or Streamable HTTP. An HTTP entry stores an http(s) URL only; there is no OAuth flow, so an OAuth-protected server answers 401. Never put a token in MCP arguments or the saved server config.
+- Stage's persisted **MCP tools** toggle runs the main-process agent loop: one JSON `{"tool","arguments"}` call per reply, 6 steps by default, results clamped to 4,000 characters, and each result screened by the active text policy after the call. Tool side effects happen before that screen.
+- Mind → Lorebooks holds read-only built-ins plus copies. A selected book is prepended to the Stage prompt; entries activate recursively two hops deep and cap at 8.
 - Do not commit password probes, `.env`, or `graphify-out/`.
 - Flagged images are quarantined, never deleted and never shown: the local judge fails closed, a flagged render is locked with its prompt, time, account and log line for at least a year, and Josh is alerted by text only (flag number and time, never the picture). The NCMEC/CyberTipline record is prepared, not filed. A prompt probing the safeguards blocks that account. Identical in the SFW and NSFW builds and on both accounts. An ordinary bad render goes to the compressed archive with a log line; nothing is ever permanently deleted. See `src/lib/safety-quarantine.ts`.
 
 - **Lane boundary is enforced by git, not by convention.** This repo carries a pre-push hook (`scripts/hook-pre-push-lane.sh`) that refuses a push whose target remote is owned by the other lane. Install it with `git config --local lane.identity nsfw` and `cp scripts/hook-pre-push-lane.sh .git/hooks/pre-push`. The lane credential helper lives at `C:/git-helpers/gh-lane.sh` and is set repo-local by `C:/git-helpers/lane-init.sh`, which also installs the hook. Run `lane-init.sh` right after cloning, before the first push.
+
+## Freebuff, credit, and the mission
+
+- Freebuff is Josh's preferred build environment. He is grateful for it, and it is free because of unobtrusive ads. Do not invent a paid tier, "free credits," a referral or affiliate link, or describe Freebuff as a Trolly feature.
+- Freebuff is not a sponsor, partner, or endorser of Trolly or the mission unless Freebuff says so in writing. Ask before putting its name, logo, or a claim into the product or the stream. Credit is opt-in; if Freebuff approves, a visible thank-you is welcome.
+- The mission is Josh's: a 24/7 mission-control stream of AI helping kids who need medical care, contrasted with greed, not people. It is not an app feature — no mission tab, donation flow, or patient data — and no claim that the app helps real patients without verified evidence.
+- Session alignment for Claude: `docs/CLAUDE-SESSION-PROMPT.md`.

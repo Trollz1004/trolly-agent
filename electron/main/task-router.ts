@@ -3,6 +3,28 @@ import { applyAgencyChoice, applyPandaChoice, chooseLocalSkill, pandaAgencyReque
 import { AGENCY_DIVISIONS, fallbackSpecialist } from '../../src/lib/agency-roster.ts';
 import { routeTaskDeterministic, type TaskRoute } from '../../src/lib/task-router.ts';
 
+/**
+ * Task pool for routing: local weights first, then ollama.com cloud models that this
+ * daemon is signed in to. Cloud entries carry `cloud: true` so callers can say so.
+ */
+export function selectTaskModels(
+  tags: { models?: any[] },
+): { name: string; contextLength?: number; cloud: boolean }[] {
+  return (tags?.models ?? [])
+    .filter((entry: any) => {
+      if (!entry?.name) return false;
+      const cloud = Boolean(entry.remote_host || entry.remote_model);
+      // Cloud entries are stubs on disk, so only local weights have to look substantial.
+      return cloud || (entry.size ?? 0) >= 1_000_000;
+    })
+    .map((entry: any) => ({
+      name: entry.name as string,
+      contextLength: entry.details?.context_length,
+      cloud: Boolean(entry.remote_host || entry.remote_model),
+    }))
+    .sort((a, b) => Number(a.cloud) - Number(b.cloud));
+}
+
 /** Panda picks the local model. Studio assignment stays in the deterministic map. */
 export class JevTaskRouter {
   private readonly baseUrl: string;
@@ -13,13 +35,10 @@ export class JevTaskRouter {
     this.pandaUrl = pandaUrl.replace(/\/+$/, '');
   }
 
-  private async installedModels(): Promise<{ name: string; contextLength?: number }[]> {
+  private async installedModels(): Promise<{ name: string; contextLength?: number; cloud: boolean }[]> {
     const response = await fetch(`${this.baseUrl}/api/tags`, { signal: AbortSignal.timeout(8000) });
     if (!response.ok) throw new Error(`Ollama inventory returned HTTP ${response.status}`);
-    const data = await response.json();
-    return (data.models ?? [])
-      .filter((entry: any) => entry?.name && !entry.remote_host && !entry.remote_model && (entry.size ?? 0) >= 1_000_000)
-      .map((entry: any) => ({ name: entry.name, contextLength: entry.details?.context_length }));
+    return selectTaskModels(await response.json());
   }
 
   async classify(prompt: string): Promise<TaskRoute> {

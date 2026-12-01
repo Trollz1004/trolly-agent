@@ -2,7 +2,13 @@ import { EventEmitter } from 'node:events';
 import fs from 'node:fs';
 import path from 'node:path';
 
-import { McpStdioClient } from '../../src/lib/mcp-client.ts';
+import {
+  McpHttpClient,
+  McpStdioClient,
+  type McpClientLike,
+  type McpCallResult,
+  type McpToolDef,
+} from '../../src/lib/mcp-client.ts';
 
 export interface McpServerConfig {
   id: string;
@@ -47,8 +53,8 @@ function isServerConfig(value: unknown): value is McpServerConfig {
  */
 export class McpSupervisor extends EventEmitter {
   private configs: McpServerConfig[] = [];
-  private clients = new Map<string, McpStdioClient>();
-  private pendingClients = new Map<string, McpStdioClient>();
+  private clients = new Map<string, McpClientLike>();
+  private pendingClients = new Map<string, McpClientLike>();
   private states = new Map<string, McpServerState>();
   private filePath: string;
   private loadError = '';
@@ -95,20 +101,46 @@ export class McpSupervisor extends EventEmitter {
     fs.writeFileSync(this.filePath, JSON.stringify(this.configs, null, 2));
   }
 
-  async addServer(input: { name: string; command: string; args?: string[] }) {
+  async addServer(input: {
+    name: string;
+    command?: string;
+    args?: string[];
+    transport?: 'stdio' | 'http';
+    url?: string;
+  }) {
     const name = String(input.name ?? '').trim();
+    if (!name || name.length > 80) throw new Error('Enter a server name (up to 80 characters).');
+    const transport = input.transport === 'http' ? 'http' : 'stdio';
+    let url = '';
+    if (transport === 'http') {
+      const parsed = (() => {
+        try {
+          return new URL(String(input.url ?? '').trim());
+        } catch {
+          return null;
+        }
+      })();
+      if (!parsed || !['http:', 'https:'].includes(parsed.protocol) || parsed.username || parsed.password) {
+        throw new Error('Enter a valid http(s) MCP URL without credentials.');
+      }
+      url = parsed.toString();
+    }
     const command = String(input.command ?? '').trim();
     const args = input.args ?? [];
-    if (!name || name.length > 80) throw new Error('Enter a server name (up to 80 characters).');
-    if (!command || command.length > 260) throw new Error('Enter a server command (up to 260 characters).');
-    if (!Array.isArray(args) || args.length > 80 || args.some((arg) => typeof arg !== 'string' || arg.length > 1000)) {
-      throw new Error('Server arguments must be a list of strings.');
+    if (transport === 'stdio') {
+      if (!command || command.length > 260) throw new Error('Enter a server command (up to 260 characters).');
+      if (!Array.isArray(args) || args.length > 80 || args.some((arg) => typeof arg !== 'string' || arg.length > 1000)) {
+        throw new Error('Server arguments must be a list of strings.');
+      }
     }
     const baseId = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 48) || 'mcp';
     let id = baseId;
     let suffix = 2;
     while (this.configs.some((server) => server.id === id)) id = `${baseId}-${suffix++}`;
-    const config: McpServerConfig = { id, name, transport: 'stdio', command, args: [...args], enabled: false };
+    const config: McpServerConfig =
+      transport === 'http'
+        ? { id, name, transport, url, enabled: false }
+        : { id, name, transport, command, args: [...args], enabled: false };
     this.configs.push(config);
     this.states.set(id, { ...config, status: 'disconnected' });
     await this.save();
@@ -133,20 +165,20 @@ export class McpSupervisor extends EventEmitter {
     const cfg = this.configs.find((c) => c.id === id);
     if (!cfg) throw new Error(`unknown MCP server: ${id}`);
     if (this.clients.has(id) || this.pendingClients.has(id)) return this.listServers();
-    if (cfg.transport !== 'stdio') {
-      throw new Error(`transport ${cfg.transport} is not implemented yet`);
-    }
-    if (!cfg.command) {
+    if (cfg.transport === 'stdio' && !cfg.command) {
       this._setState(id, { status: 'error', error: 'no command configured' });
+      return this.listServers();
+    }
+    if (cfg.transport === 'http' && !cfg.url) {
+      this._setState(id, { status: 'error', error: 'no URL configured' });
       return this.listServers();
     }
 
     this._setState(id, { status: 'connecting' });
-    const client = new McpStdioClient({
-      command: cfg.command,
-      args: cfg.args ?? [],
-      env: cfg.env,
-    });
+    const client: McpClientLike =
+      cfg.transport === 'http'
+        ? new McpHttpClient({ url: cfg.url ?? '' })
+        : new McpStdioClient({ command: cfg.command ?? '', args: cfg.args ?? [], env: cfg.env });
     this.pendingClients.set(id, client);
     try {
       const info = await client.connect();
@@ -189,7 +221,7 @@ export class McpSupervisor extends EventEmitter {
     return this.listServers();
   }
 
-  async listTools(id: string) {
+  async listTools(id: string): Promise<McpToolDef[]> {
     const client = this.clients.get(id);
     if (!client) return [];
     try {
@@ -199,7 +231,7 @@ export class McpSupervisor extends EventEmitter {
     }
   }
 
-  async callTool(id: string, name: string, args: Record<string, unknown> = {}) {
+  async callTool(id: string, name: string, args: Record<string, unknown> = {}): Promise<McpCallResult> {
     const client = this.clients.get(id);
     if (!client) throw new Error(`MCP server ${id} is not connected`);
     return client.callTool(name, args);

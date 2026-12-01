@@ -5,7 +5,7 @@ export class HermesReviewer {
   private readonly baseUrl: string;
   private model = '';
 
-  constructor(baseUrl = 'http://127.0.0.1:8645') {
+  constructor(baseUrl = 'http://127.0.0.1:8642') {
     this.baseUrl = baseUrl.replace(/\/+$/, '');
   }
 

@@ -3,6 +3,8 @@ import type { TaskRoute } from './task-router.js';
 export interface LocalModelRef {
   name: string;
   contextLength?: number;
+  /** True for ollama.com cloud models, which run off this machine. */
+  cloud?: boolean;
 }
 
 export interface PandaCard {
@@ -15,7 +17,7 @@ export interface PandaCard {
   features: { tools: boolean; json_mode: boolean };
   limits: { context_tokens: number };
   cost: { input_per_mtok: number; output_per_mtok: number; currency: 'USD' };
-  local: true;
+  local: boolean;
   provenance: 'estimated';
 }
 
@@ -37,19 +39,24 @@ export function localModelCard(model: LocalModelRef): PandaCard {
     id: cardIdForModel(model.name),
     provider: 'ollama',
     model: model.name,
-    description: `Installed local Ollama model ${model.name}.`,
+    description: model.cloud
+      ? `Installed Ollama cloud model ${model.name}; it runs on ollama.com.`
+      : `Installed local Ollama model ${model.name}.`,
     skills,
     modalities: { input: vision ? ['text', 'image'] : ['text'], output: ['text'] },
     limits: { context_tokens: Math.max(1, model.contextLength || 8192) },
     cost: { input_per_mtok: 0, output_per_mtok: 0, currency: 'USD' },
     features: { tools: true, json_mode: true },
-    local: true,
+    local: !model.cloud,
     provenance: 'estimated',
   };
 }
 
 export function pandaRouteRequest(prompt: string, models: LocalModelRef[]) {
-  const pool = models.filter((model) => model.name && !/:cloud\b/i.test(model.name)).map(localModelCard);
+  // Panda routes local weights only; cloud entries stay on the model lists.
+  const pool = models
+    .filter((model) => model.name && !(model.cloud ?? /:cloud\b/i.test(model.name)))
+    .map(localModelCard);
   return {
     task: {
       text: prompt,
