@@ -286,6 +286,14 @@ from scratch on it.
 - `git diff --check` — exit 0; the trailing blank line in `lorebook-library.ts` was removed.
 - Personal machine and network notes were removed from the PR branch and kept only in the local worktree.
 
+### Second audit fixes
+
+- Hub pane URLs and the guest allowlist now live in `src/lib/hub-policy.ts`. `will-attach-webview`, `will-navigate`, and `will-redirect` all use it, so a guest cannot leave the lane hosts, their sign-in hosts, or a loopback/private OpenBot address. `tests/hub-policy.test.mjs` — **4 passed, 0 failed** (lane hosts, sign-in hosts, lookalikes, embedded credentials, non-web schemes, link-local metadata, LAN).
+- Removed the dev-only `world.html` and `src/world-preview.ts`; neither was in the packaged build.
+- README surface table and architecture tree now list the Hub, Studio, Streamable HTTP MCP, and the shared policy.
+- `npm test` — **150 passed, 0 failed**; `npm run typecheck` — exit 0; `npm run build:electron` — exit 0; `npm run build:renderer` — exit 0.
+- The local `memory/` notes are ahead of the PR on purpose. They are not published.
+
 ## Verified
 
 - `node --test tests/soul-preset.test.mjs` — **4 passed, 0 failed** after the save-boundary and sealed-reload change. Saves cannot leave the data directory. Adult memory reloads only with the Vault key. Loading or saving does not run a model or apply a LoRA.

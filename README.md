@@ -17,7 +17,7 @@ fonts, or brand tokens are reused.
 | **Hub** | One window for the embedded GitHub, Claude, Freebuff, and OpenBot panes. It opens on Studio and loads a pane only when chosen; 3D creation hands off to Studio. |
 | **Stage** | Select a provider, model, and loaded agent profile. Every request waits in the Director preview; Stop makes no call. |
 | **Workspace** | Save tasks and notes locally, update their status, and resume them into Stage without auto-running. |
-| **Tools (MCP)** | Configure stdio filesystem, agent, browser, or Playwright servers. Connecting and calling tools requires the 21+ check and an explicit action. |
+| **Tools (MCP)** | Configure stdio servers (filesystem, agent, browser, Playwright) or a Streamable HTTP URL. Connecting and calling tools requires the 21+ check and an explicit action. |
 | **Providers** | Use local Ollama, OmniRoute-compatible endpoints, OpenCode through OmniRoute, or a Hermes proxy. Pull and delete local Ollama models. |
 | **Artistry** | Generate video or images on local ComfyUI. Clean checks common sexual wording but does not classify every generated image/video. |
 | **Worlds** | Ten preset worlds, each with a lorebook: three stills and one clip of the same woman, plus 2D/3D stage scenery. |
@@ -211,9 +211,10 @@ electron/
   main/mind.ts             persona, memories, recipes, preferences
   preload/index.cjs        the only renderer surface (contextBridge)
 src/
-  lib/mcp-client.ts        JSON-RPC 2.0 over newline-delimited JSON
+  lib/mcp-client.ts        stdio and Streamable HTTP MCP clients
+  lib/hub-policy.ts        Hub pane manifest and guest-URL allowlist
   lib/comfyui.ts           workflow graph builders + history parsing
-  views/                   Stage, Workspace, MCP, Providers, Artistry, Mind
+  views/                   Hub, Stage, Workspace, MCP, Providers, Artistry, Studio, Mind
 scripts/
   verify-no-leak.mjs       Remake "100% Yours" leak scanner
   make-icons.py            icon generator (no dependencies)

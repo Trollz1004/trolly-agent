@@ -2,18 +2,17 @@ export type HarnessId =
   | 'local'
   | 'omniroute'
   | 'opencode'
-export type HarnessId =
   | 'hermes'
   | 'minimax'
   | 'reef'
   | 'adult-writer'
-  | 'custom'
-  | 'ollama'
-  | 'openai-compatible'
   | 'anthropic'
   | 'deepseek'
-  | 'freebuff';
+  | 'freebuff'
+  | 'custom'
+  ;
 export type ProviderAdapter = 'ollama' | 'openai-compatible' | 'anthropic';
+
 export interface HarnessOption {
   id: HarnessId;
   label: string;
@@ -26,57 +25,29 @@ export interface HarnessOption {
   localToken?: string;
 }
 
-/** Credentials stay in the selected provider service, never in Trolly. */
 export const HARNESSES: HarnessOption[] = [
-  {
+{
     id: 'local',
     label: 'Ollama local',
     detail: 'Models run on this device through the local Ollama daemon.',
     endpoint: 'http://127.0.0.1:11434',
     adapter: 'ollama',
   },
-  {
+{
     id: 'omniroute',
-    label: 'OmniRoute (.15)',
-    detail: 'T5500 OmniRoute gateway on the LAN, OpenAI-compatible. Credentials live in OmniRoute.',
+    label: 'OmniRoute',
+    detail: 'OpenAI-compatible local gateway. Configure credentials in OmniRoute.',
     endpoint: 'http://192.168.0.15:20128/v1',
     adapter: 'openai-compatible',
   },
-  {
+{
     id: 'opencode',
     label: 'OpenCode via OmniRoute',
-    detail: 'Uses the T5500 OmniRoute gateway for configured OpenCode-backed models.',
-    endpoint: 'http://192.168.0.15:20128/v1',
+    detail: 'Uses your local OmniRoute gateway for configured OpenCode-backed models.',
+    endpoint: 'http://127.0.0.1:20128/v1',
     adapter: 'openai-compatible',
   },
-  {
-    id: 'anthropic',
-    label: 'Claude API (console key)',
-    detail:
-      'Direct Anthropic console API. Spends console credits only — do not point the Max account here. The key is read from ANTHROPIC_API_KEY on this machine.',
-    endpoint: 'https://api.anthropic.com/v1',
-    adapter: 'anthropic',
-    envKey: 'ANTHROPIC_API_KEY',
-  },
-  {
-    id: 'deepseek',
-    label: 'DeepSeek API',
-    detail:
-      'DeepSeek direct, OpenAI-compatible. The key is read from DEEPSEEK_API_KEY on this machine and never stored in the app.',
-    endpoint: 'https://api.deepseek.com/v1',
-    adapter: 'openai-compatible',
-    envKey: 'DEEPSEEK_API_KEY',
-  },
-  {
-    id: 'freebuff',
-    label: 'Freebuff API',
-    detail:
-      'Freebuff, OpenAI-compatible. The key is read from OPENAI_API_KEY on this machine and never stored in the app.',
-    endpoint: 'https://freebuff.com/api/v1/paid',
-    adapter: 'openai-compatible',
-    envKey: 'OPENAI_API_KEY',
-  },
-  {
+{
     id: 'hermes',
     label: 'Claude via Hermes (Max)',
     detail:
@@ -85,28 +56,55 @@ export const HARNESSES: HarnessOption[] = [
     adapter: 'openai-compatible',
     localToken: 'trolly-local-review',
   },
-  {
+{
     id: 'minimax',
     label: 'Minimax uncensored (Ollama)',
     detail: 'The uncensored Minimax model served by the local Ollama daemon, over the native Ollama API.',
     endpoint: 'http://127.0.0.1:11434',
     adapter: 'ollama',
   },
-  {
+{
     id: 'reef',
     label: 'Reef (Ollama)',
     detail: 'The reef model. Handles adult content, coding, and local issues over the native Ollama API.',
     endpoint: 'http://127.0.0.1:11434',
     adapter: 'ollama',
   },
-  {
+{
     id: 'adult-writer',
     label: 'Adult writer (Ollama)',
     detail: 'The adult screenwriting model. Carries its own writer system prompt.',
     endpoint: 'http://127.0.0.1:11434',
     adapter: 'ollama',
   },
-  {
+{
+    id: 'anthropic',
+    label: 'Claude API (console key)',
+    detail:
+      'Direct Anthropic console API. Spends console credits only — do not point the Max account here. The key is read from ANTHROPIC_API_KEY on this machine.',
+    endpoint: 'https://api.anthropic.com/v1',
+    adapter: 'anthropic',
+    envKey: 'ANTHROPIC_API_KEY',
+  },
+{
+    id: 'deepseek',
+    label: 'DeepSeek API',
+    detail:
+      'DeepSeek direct, OpenAI-compatible. The key is read from DEEPSEEK_API_KEY on this machine and never stored in the app.',
+    endpoint: 'https://api.deepseek.com/v1',
+    adapter: 'openai-compatible',
+    envKey: 'DEEPSEEK_API_KEY',
+  },
+{
+    id: 'freebuff',
+    label: 'Freebuff API',
+    detail:
+      'Freebuff, OpenAI-compatible. The key is read from OPENAI_API_KEY on this machine and never stored in the app.',
+    endpoint: 'https://freebuff.com/api/v1/paid',
+    adapter: 'openai-compatible',
+    envKey: 'OPENAI_API_KEY',
+  },
+{
     id: 'custom',
     label: 'Custom OpenAI-compatible',
     detail: 'A URL only. Keep provider credentials in the configured service.',

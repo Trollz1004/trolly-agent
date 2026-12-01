@@ -1,79 +1,47 @@
-import { app, BrowserView, BrowserWindow, globalShortcut, ipcMain, shell, Tray, Menu, nativeImage } from 'electron';
-import path from 'node:path';
-import fs from 'node:fs';
-import { fileURLToPath } from 'node:url';
+import { app, BrowserView, BrowserWindow, globalShortcut, ipcMain, shell, Tray, Menu, nativeImage } from 'electron';;
+import path from 'node:path';;
+import fs from 'node:fs';;
+import { fileURLToPath } from 'node:url';;
+import { McpSupervisor } from './mcp-supervisor.ts';;
+import { OllamaClient } from './ollama.ts';;
+import { ComfyClient } from './comfy.ts';;
+import { AfterDarkClient } from './after-dark.ts';;
+import { AfterDarkSafetyInspector } from './after-dark-safety.ts';;
+import { HermesSafetyAlerter } from './safety-alert.ts';;
+import { JevTaskRouter } from './task-router.ts';;
+import { StudioStore } from './studio.ts';;
+import { HermesReviewer } from './hermes-review.ts';;
+import { SpeechClient } from './speech.ts';;
+import { MindStore } from './mind.ts';;
+import { assertAfterDarkPrompt, resolveAfterDarkOutputDir } from '../../src/lib/after-dark.ts';;
+import { assertAgeVerified, assertVaultAccess } from '../../src/lib/access-policy.ts';;
+import { isLocalAudioTranscriptionRequest } from '../../src/lib/audio-transcription.ts';;
+import { qualifyToolName, runMcpAgent, type McpToolRef } from './mcp-agent.ts';;
+import { SessionMode, type SessionModeSnapshot } from '../../src/lib/session-mode.ts';;
+import { MediaVault } from './vault.ts';;
+import { GLANCE_NEWS_URL } from '../../src/lib/glance-cover.ts';;
+import { harnessById } from '../../src/lib/harness.ts';;
+import { AgentRegistry } from './agent-registry.ts';;
+import { ProviderClient } from './provider.ts';;
+import { WorkspaceStore } from './workspace.ts';;
+import { WorldStore } from './worlds.ts';;
+import { StarterGenerator } from './starter-generator.ts';;
+import { CloudMediaClient } from './cloud-media.ts';;
+import { MaestroClient } from './maestro-client.ts';;
+import { StudioClient } from './studio-client.ts';;
+import { builtinTools, runBuiltinTool } from '../../src/lib/builtin-tools.ts';;
+import { buildScenery } from '../../src/lib/scenery.ts';;
+import { probeAllBackends } from '../../src/lib/media-backends.ts';;
+import { emptyGraph, note as addSessionNote, remember, search as searchMemories, type SessionGraph, } from '../../src/lib/session-memory.ts';;
+import { resolveTrollyDataPaths } from './data-paths.ts';;
+import { COMFY_MCP_MODEL, comfyToolMenu } from '../../src/lib/comfy-mcp.ts';;
+import { WorkflowGraph } from './workflow-graph.ts';;
+import { Orchestrator } from './orchestrator.ts';;
+import { loadEnvFiles, providerEnvCandidates } from './env.ts';;
+import { assertAdultContent21Plus, assertCleanPrompt, assertCleanResponse, assertMcpToolOutput, assertStandardMediaPrompt, } from '../../src/lib/content-policy.ts';;
+import { isAllowedHubUrl } from '../../src/lib/hub-policy.ts';;
 
-import { McpSupervisor } from './mcp-supervisor.ts';
-import { OllamaClient } from './ollama.ts';
-import { ComfyClient } from './comfy.ts';
-import { AfterDarkClient } from './after-dark.ts';
-import { AfterDarkSafetyInspector } from './after-dark-safety.ts';
-import { HermesSafetyAlerter } from './safety-alert.ts';
-import { JevTaskRouter } from './task-router.ts';
-import { StudioStore } from './studio.ts';
-import { HermesReviewer } from './hermes-review.ts';
-import { SpeechClient } from './speech.ts';
-import { MindStore } from './mind.ts';
-import { assertAfterDarkPrompt, resolveAfterDarkOutputDir } from '../../src/lib/after-dark.ts';
-import { assertAgeVerified, assertVaultAccess } from '../../src/lib/access-policy.ts';
-import { isLocalAudioTranscriptionRequest } from '../../src/lib/audio-transcription.ts';
-import { McpSupervisor } from './mcp-supervisor.ts';
-import { OllamaClient } from './ollama.ts';
-import { ComfyClient } from './comfy.ts';
-import { AfterDarkClient } from './after-dark.ts';
-import { AfterDarkSafetyInspector } from './after-dark-safety.ts';
-import { JevTaskRouter } from './task-router.ts';
-import { StudioStore } from './studio.ts';
-import { HermesReviewer } from './hermes-review.ts';
-import { qualifyToolName, runMcpAgent, type McpToolRef } from './mcp-agent.ts';
-import { SpeechClient } from './speech.ts';
-import { MindStore } from './mind.ts';
-import { assertAfterDarkPrompt, resolveAfterDarkOutputDir } from '../../src/lib/after-dark.ts';
-import { assertAgeVerified, assertVaultAccess } from '../../src/lib/access-policy.ts';
-import { isLocalAudioTranscriptionRequest } from '../../src/lib/audio-transcription.ts';import {
-  assertAdultContent21Plus,
-  assertCleanPrompt,
-  assertCleanResponse,
-  assertMcpToolOutput,
-  assertStandardMediaPrompt,
-} from '../../src/lib/content-policy.ts';
-import { SessionMode, type SessionModeSnapshot } from '../../src/lib/session-mode.ts';
-import { MediaVault } from './vault.ts';
-import { GLANCE_NEWS_URL } from '../../src/lib/glance-cover.ts';
-import { harnessById } from '../../src/lib/harness.ts';
-import { AgentRegistry } from './agent-registry.ts';
-import { ProviderClient } from './provider.ts';
-import { WorkspaceStore } from './workspace.ts';
-import { WorldStore } from './worlds.ts';
-import { StarterGenerator } from './starter-generator.ts';
-import { CloudMediaClient } from './cloud-media.ts';
-import { MaestroClient } from './maestro-client.ts';
-import { StudioClient } from './studio-client.ts';
-import { builtinTools, runBuiltinTool } from '../../src/lib/builtin-tools.ts';
-import { buildScenery } from '../../src/lib/scenery.ts';
-import { probeAllBackends } from '../../src/lib/media-backends.ts';
-import {
-  emptyGraph,
-  note as addSessionNote,
-  remember,
-  search as searchMemories,
-  type SessionGraph,
-} from '../../src/lib/session-memory.ts';
-import { resolveTrollyDataPaths } from './data-paths.ts';
-import { COMFY_MCP_MODEL, comfyToolMenu } from '../../src/lib/comfy-mcp.ts';
-} from '../../src/lib/content-policy.ts';
-import { SessionMode, type SessionModeSnapshot } from '../../src/lib/session-mode.ts';
-import { MediaVault } from './vault.ts';
-import { GLANCE_NEWS_URL } from '../../src/lib/glance-cover.ts';
-import { harnessById } from '../../src/lib/harness.ts';
-import { AgentRegistry } from './agent-registry.ts';
-import { ProviderClient } from './provider.ts';
-import { WorkspaceStore } from './workspace.ts';
-import { resolveTrollyDataPaths } from './data-paths.ts';
-import { WorkflowGraph } from './workflow-graph.ts';
-import { Orchestrator } from './orchestrator.ts';
-import { loadEnvFiles, providerEnvCandidates } from './env.ts';
-import { COMFY_MCP_MODEL, comfyToolMenu } from '../../src/lib/comfy-mcp.ts';
+
 const __dirname_ = path.dirname(fileURLToPath(import.meta.url));
 const APP_ROOT = path.resolve(__dirname_, '..', '..', '..');
 
@@ -131,7 +99,6 @@ const maestroMedia = new MaestroClient({
 });
 const starters = new StarterGenerator(worlds, comfy, cloudMedia, studioMedia, maestroMedia);
 let sessionGraph: SessionGraph = emptyGraph();
-const hermes = new HermesReviewer(process.env.TROLLY_HERMES_URL || 'http://127.0.0.1:8645');
 const hermes = new HermesReviewer(process.env.TROLLY_HERMES_URL || 'http://127.0.0.1:8642');
 function publishMode(state: SessionModeSnapshot = contentMode.snapshot()): void {
   mainWindow?.webContents.send('trolly:mode:changed', state);
@@ -372,37 +339,17 @@ function createWindow() {
     },
   });
 
-  // Hub guests never inherit the app preload or Node. Only the four lane hosts
-  // and a loopback/LAN OpenBot address may attach, and guests cannot pop windows.
+  // Hub guests never inherit the app preload or Node. The shared allowlist
+  // gates attachment here and every navigation or redirect below.
   mainWindow.webContents.on('will-attach-webview', (event, webPreferences, params) => {
     delete webPreferences.preload;
     webPreferences.nodeIntegration = false;
     webPreferences.contextIsolation = true;
     webPreferences.sandbox = true;
     webPreferences.webviewTag = false;
-    let target: URL;
-    try {
-      target = new URL(params.src);
-    } catch {
-      event.preventDefault();
-      return;
-    }
-    const host = target.hostname.toLowerCase();
-    const privateHost =
-      host === 'localhost' ||
-      host === '127.0.0.1' ||
-      host === '::1' ||
-      /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(host) ||
-      host.endsWith('.local');
-    const publicHost =
-      target.protocol === 'https:' &&
-      ['claude.ai', 'github.com', 'freebuff.com'].some(
-        (allowed) => host === allowed || host.endsWith(`.${allowed}`),
-      );
-    if (!(publicHost || (privateHost && ['http:', 'https:'].includes(target.protocol)))) {
-      event.preventDefault();
-    }
+    if (!isAllowedHubUrl(params.src)) event.preventDefault();
   });
+
 
   mainWindow.once('ready-to-show', () => {
     mainWindow?.show();

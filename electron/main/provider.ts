@@ -142,6 +142,8 @@ export class ProviderClient {
     if (input.provider === 'reef') return REEF_MODEL;
     if (input.provider === 'adult-writer') return ADULT_WRITER_MODEL;
     return input.model || defaultModelFor(input.provider);
+  }
+
   /** Bearer auth for OpenAI-compatible lanes: a local proxy token, else the named env key. */
   private bearerHeaders(provider: HarnessId): Record<string, string> {
     const harness = harnessById(provider);

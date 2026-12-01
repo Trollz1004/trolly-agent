@@ -134,6 +134,17 @@ export interface TrollyBridge {
       temperature?: number;
       maxTokens?: number;
     }): Promise<string>;
+    run(input: {
+      provider: HarnessId;
+      endpoint?: string;
+      model: string;
+      messages: { role: 'system' | 'user' | 'assistant'; content: string }[];
+      system?: string;
+    }): Promise<{
+      reply: string;
+      steps: { id: string; server: string; name: string; args: Record<string, unknown>; result: string }[];
+      stopped: 'final' | 'step-limit';
+    }>;
   };
   provider: {
     models(input: { provider: HarnessId; endpoint?: string }): Promise<OllamaModel[]>;

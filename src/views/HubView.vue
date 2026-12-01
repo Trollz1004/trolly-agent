@@ -8,15 +8,13 @@ import { computed, ref } from 'vue';
  * controller GUI as embedded panes, and hands 3D creation to the Studio — the
  * only place anything gets made. Model lanes sit on OmniRoute, which is already
  * this app's provider endpoint.
+ *
+ * Pane URLs and the matching Electron allowlist live together in
+ * `src/lib/hub-policy.ts` so adding a lane cannot leave the guard behind.
  */
+import { HUB_PANES, type HubPaneDefinition } from '../lib/hub-policy.ts';
 
-interface HubPane {
-  id: string;
-  label: string;
-  kind: 'gui' | 'studio';
-  url: string;
-  note: string;
-}
+type HubPane = HubPaneDefinition;
 
 const emit = defineEmits<{ (event: 'navigate', view: 'stage'): void }>();
 
@@ -30,43 +28,9 @@ const openBotUrl = ref(localStorage.getItem('trolly-openbot-gui') ?? 'http://127
 const omniRoute =
   (import.meta.env.VITE_OMNIROUTE_URL as string | undefined) ?? 'http://192.168.0.15:20128/v1';
 
-const panes = computed<HubPane[]>(() => [
-  {
-    id: 'claude',
-    label: 'Claude web',
-    kind: 'gui',
-    url: 'https://claude.ai/new',
-    note: 'Claude web. Scripted and API work runs on the Claude console lane below, not on this tab',
-  },
-  {
-    id: 'github',
-    label: 'GitHub',
-    kind: 'gui',
-    url: 'https://github.com/notifications',
-    note: 'Issues, PRs and reviews without leaving the app',
-  },
-  {
-    id: 'freebuff',
-    label: 'Freebuff',
-    kind: 'gui',
-    url: 'https://freebuff.com',
-    note: 'Freebuff GUI',
-  },
-  {
-    id: 'openbot',
-    label: 'OpenBot',
-    kind: 'gui',
-    url: openBotUrl.value,
-    note: 'OpenBot controller GUI on the LAN — set the robots address below',
-  },
-  {
-    id: 'studio',
-    label: '3D Studio',
-    kind: 'studio',
-    url: '',
-    note: 'Creation happens in the Studio. Nothing is authored anywhere else.',
-  },
-]);
+const panes = computed<HubPane[]>(() =>
+  HUB_PANES.map((pane) => (pane.editableUrl ? { ...pane, url: openBotUrl.value } : pane)),
+);
 
 // Start on the Studio tab: no remote page loads until a lane is chosen.
 const activeId = ref<string>('studio');
