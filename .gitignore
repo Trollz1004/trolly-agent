@@ -15,8 +15,9 @@ research_notes/
 *.prompt-scratch.txt
 # Provider keys stay on this machine
 .env
-.env.local
-.env.*.local
+.env.*
+!.env.example
+.env.txt
 
 # Local eval scratch and screenshot dumps stay out of the repo
 dev-eval-nov29/

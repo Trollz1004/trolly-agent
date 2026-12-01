@@ -14,7 +14,7 @@ fonts, or brand tokens are reused.
 
 | Surface | What you get |
 |---|---|
-| **Hub** | One window for the embedded GitHub, Claude, Freebuff, and OpenBot panes; 3D creation hands off to Studio. |
+| **Hub** | One window for the embedded GitHub, Claude, Freebuff, and OpenBot panes. It opens on Studio and loads a pane only when chosen; 3D creation hands off to Studio. |
 | **Stage** | Select a provider, model, and loaded agent profile. Every request waits in the Director preview; Stop makes no call. |
 | **Workspace** | Save tasks and notes locally, update their status, and resume them into Stage without auto-running. |
 | **Tools (MCP)** | Configure stdio filesystem, agent, browser, or Playwright servers. Connecting and calling tools requires the 21+ check and an explicit action. |
@@ -256,9 +256,12 @@ product surface (`src/`, `electron/`, `assets/`). `npm run verify:leak` fails th
 build if they do. Provenance documents and the test-suite are not product surface and
 are excluded by design.
 
-**2. No surprise endpoints.** Trolly uses local services by default. External
-network requests occur only when a user-configured provider or MCP server makes
-them; provider credentials are not stored in Trolly. OpenAI-compatible providers must expose `/models` and `/chat/completions`.
+**2. No surprise endpoints.** Trolly uses local services by default. Outside the
+Hub, external network requests occur only when a user-configured provider or MCP
+server makes them. The Hub starts on the Studio tab and loads a remote pane
+(Claude, GitHub, Freebuff, or OpenBot) only when you choose it. Provider
+credentials are not stored in Trolly. OpenAI-compatible providers must expose
+`/models` and `/chat/completions`.
 Chat image attachments are currently blocked pending local safety classification.
 
 ---

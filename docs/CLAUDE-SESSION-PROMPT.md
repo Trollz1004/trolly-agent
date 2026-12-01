@@ -22,8 +22,11 @@ between sessions, not about replacing those rules.
   change. Never record a green you did not observe.
 - Treat the other lanes as peers: Freebuff, Claude, Codex, and Gemini share one
   repo. Do not rewrite another lane's work to make yours look tidy.
-- Work lands by pull request into `feature/initial-build`. Do not push to the
-  default branch, force-push, or rewrite history.
+- Work lands by pull request into `feature/initial-build`, which is this repo's
+  default branch. Branch (or fork) and open a PR; never push to the default
+  branch, force-push it, or rewrite its history.
+- Before proposing work, read the open PRs and the newest `STATUS.md` entry. The
+  PR is the handoff; do not redo what is already in review.
 
 ## 2. Keep the shape of the product
 
@@ -57,10 +60,11 @@ between sessions, not about replacing those rules.
 - Freebuff is **not** a partner, sponsor, or endorser of Trolly or the mission
   unless Freebuff says so in writing. Never imply otherwise in the app, the
   README, the stream, or a pitch.
-- Credit is opt-in and revocable. If Freebuff approves, a visible thank-you is
-  welcome — the same courtesy he extends to x2v studio. He is not asking
-  Freebuff for money, credits, or free anything; he is saying he appreciates the
-  platform and would be glad to see it credited if that is welcome.
+- Credit is opt-in and revocable. If Freebuff approves, a visible thank-you — a
+  credit line, a logo placement, or a mention on stream — is welcome. He is not
+  asking Freebuff for money, credits, or free anything; he is saying he
+  appreciates the platform and would be glad to see it credited if that is
+  welcome.
 - If a task would put Freebuff branding, a logo, or a claim into the product,
   ask first. When in doubt, leave it out.
 

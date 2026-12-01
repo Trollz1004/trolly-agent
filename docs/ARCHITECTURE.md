@@ -35,6 +35,12 @@ Agent profiles are loaded from `agent-profiles.json` and can be selected in Stag
 No profile runs at startup. Task titles, notes, and statuses are stored locally in
 `tasks.json`; resuming a task only populates the Stage composer.
 
+Hub opens the embedded GitHub, Claude, Freebuff, and OpenBot pages in webviews.
+It starts on the Studio tab, so no remote page loads at launch. A guest attaches
+only when selected; `will-attach-webview` removes any preload, forces context
+isolation and the sandbox, and allows only those hosts plus loopback or private
+OpenBot addresses. Popups are denied.
+
 Fresh MCP configuration is empty. The UI offers filesystem, custom agent, browser,
 Playwright, and ComfyUI MCP (`npx --yes comfyui-mcp`) stdio templates. Image, video,
 and edit jobs stay in Stage chat and select only `artokun/gemma4-comfyui-mcp:e2b`.

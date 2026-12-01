@@ -317,4 +317,3 @@ export const LOREBOOK_SEEDS: Omit<LorebookRecord, 'avatar'>[] = [
     ],
   },
 ];
-

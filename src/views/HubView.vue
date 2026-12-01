@@ -68,7 +68,8 @@ const panes = computed<HubPane[]>(() => [
   },
 ]);
 
-const activeId = ref<string>('claude');
+// Start on the Studio tab: no remote page loads until a lane is chosen.
+const activeId = ref<string>('studio');
 const active = computed<HubPane>(() => panes.value.find((pane) => pane.id === activeId.value) ?? panes.value[0]);
 
 function saveOpenBot(event: Event) {
@@ -106,7 +107,7 @@ function saveOpenBot(event: Event) {
 
       <template v-else-if="isElectron">
         <!-- Electron webview: real sessions, real cookies, one window. -->
-        <component is="webview" :key="active.id" :src="active.url" allowpopups class="hub-frame" />
+        <component is="webview" :key="active.id" :src="active.url" class="hub-frame" />
       </template>
 
       <div v-else class="hub-blocked">

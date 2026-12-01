@@ -372,6 +372,38 @@ function createWindow() {
     },
   });
 
+  // Hub guests never inherit the app preload or Node. Only the four lane hosts
+  // and a loopback/LAN OpenBot address may attach, and guests cannot pop windows.
+  mainWindow.webContents.on('will-attach-webview', (event, webPreferences, params) => {
+    delete webPreferences.preload;
+    webPreferences.nodeIntegration = false;
+    webPreferences.contextIsolation = true;
+    webPreferences.sandbox = true;
+    webPreferences.webviewTag = false;
+    let target: URL;
+    try {
+      target = new URL(params.src);
+    } catch {
+      event.preventDefault();
+      return;
+    }
+    const host = target.hostname.toLowerCase();
+    const privateHost =
+      host === 'localhost' ||
+      host === '127.0.0.1' ||
+      host === '::1' ||
+      /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(host) ||
+      host.endsWith('.local');
+    const publicHost =
+      target.protocol === 'https:' &&
+      ['claude.ai', 'github.com', 'freebuff.com'].some(
+        (allowed) => host === allowed || host.endsWith(`.${allowed}`),
+      );
+    if (!(publicHost || (privateHost && ['http:', 'https:'].includes(target.protocol)))) {
+      event.preventDefault();
+    }
+  });
+
   mainWindow.once('ready-to-show', () => {
     mainWindow?.show();
     mainWindow?.focus();
@@ -752,7 +784,7 @@ app.whenReady().then(async () => {
   // Bring up the tool servers the user enabled, so the character has hands
   // from the moment the window opens.
   for (const cfg of supervisor.listServers()) {
-    if (mind.readPreferences().ageVerified && cfg.enabled && cfg.command) {
+    if (mind.readPreferences().ageVerified && cfg.enabled && (cfg.command || cfg.url)) {
       supervisor.connect(cfg.id).catch((error) => {
         console.warn(`Configured MCP server ${cfg.name} failed to connect:`, error);
       });

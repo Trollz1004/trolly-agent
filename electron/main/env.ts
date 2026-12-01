@@ -50,12 +50,14 @@ export function providerEnvCandidates(appRoot: string, env: NodeJS.ProcessEnv = 
     path.join(appRoot, '.env.local'),
     path.join(appRoot, '.env.txt'),
   );
-  const studioDir = env.TROLLY_STUDIO_ENV_DIR || 'C:/STUDIO-4070TI/trolly-agent';
-  candidates.push(
-    path.join(studioDir, '.env'),
-    path.join(studioDir, '.env.local'),
-    // The operator keeps the Claude console key in this notes-style file on this machine.
-    path.join(studioDir, '.env.txt'),
-  );
+  // An extra key folder is opt-in; no machine path is baked into the app.
+  const studioDir = env.TROLLY_STUDIO_ENV_DIR?.trim();
+  if (studioDir) {
+    candidates.push(
+      path.join(studioDir, '.env'),
+      path.join(studioDir, '.env.local'),
+      path.join(studioDir, '.env.txt'),
+    );
+  }
   return candidates;
 }

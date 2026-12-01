@@ -123,9 +123,15 @@ function entryScore(entry: LoreEntry, text: string): number {
  */
 export function selectLoreEntries(book: LorebookRecord, prompt = ''): LoreEntry[] {
   const text = String(prompt ?? '').toLowerCase();
-  if (!text.trim()) return book.entries;
-  const seed = book.entries.filter((entry) => entryScore(entry, text) > 0);
-  if (!seed.length) return book.entries;
+  if (!text.trim()) return book.entries.slice(0, MAX_ACTIVE_ENTRIES);
+  // Rank the seeds as well: a broad prompt must not blow past the budget.
+  const seed = book.entries
+    .map((entry) => ({ entry, score: entryScore(entry, text) }))
+    .filter((item) => item.score > 0)
+    .sort((a, b) => b.score - a.score)
+    .slice(0, MAX_ACTIVE_ENTRIES)
+    .map((item) => item.entry);
+  if (!seed.length) return book.entries.slice(0, MAX_ACTIVE_ENTRIES);
 
   const active = new Set(seed);
   let frontier = [...seed];
@@ -144,7 +150,7 @@ export function selectLoreEntries(book: LorebookRecord, prompt = ''): LoreEntry[
     frontier = next;
     if (!frontier.length) break;
   }
-  return book.entries.filter((entry) => active.has(entry));
+  return book.entries.filter((entry) => active.has(entry)).slice(0, MAX_ACTIVE_ENTRIES);
 }
 
 /** The system block the Stage prepends while a book is open. */

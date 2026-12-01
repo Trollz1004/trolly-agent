@@ -276,6 +276,16 @@ from scratch on it.
 - MCP now has a stdio and a Streamable HTTP transport. Stage's **MCP tools** toggle runs the agent loop; the HTTP client accepts http(s) URLs only and refuses embedded credentials.
 - Hyper3D (`https://api.hyper3d.com/api/mcp`) is configured in Codex, not in Trolly. It requires OAuth, and its unauthenticated `initialize` returned **401**, so no live Hyper3D tool call was made from Trolly.
 - Not verified this pass: no MCP server was connected inside the running app, so the agent loop has no live end-to-end run; no VRM/GLB assets exist, so built-in lorebook premades are 2D-only; the Electron UI was not visually inspected.
+
+### Audit fixes
+
+- Lore activation now ranks the seed set and caps every return path at 8 entries. A test covers 12 matching entries and the no-prompt case. `node --test tests/lorebooks.test.mjs` — **6 passed, 0 failed**.
+- Enabled HTTP MCP servers now reconnect at startup (`cfg.command || cfg.url`), which is what the docs already promised.
+- Hub starts on the Studio tab, so no remote page loads on launch. `will-attach-webview` strips any preload, forces context isolation and sandboxing, allows only the lane hosts plus loopback/private OpenBot addresses, and guests cannot open popups.
+- `electron/main/env.ts` no longer defaults to a machine-specific key folder; `TROLLY_STUDIO_ENV_DIR` is opt-in. `.env.*` and `.env.txt` are ignored.
+- `git diff --check` — exit 0; the trailing blank line in `lorebook-library.ts` was removed.
+- Personal machine and network notes were removed from the PR branch and kept only in the local worktree.
+
 ## Verified
 
 - `node --test tests/soul-preset.test.mjs` — **4 passed, 0 failed** after the save-boundary and sealed-reload change. Saves cannot leave the data directory. Adult memory reloads only with the Vault key. Loading or saving does not run a model or apply a LoRA.

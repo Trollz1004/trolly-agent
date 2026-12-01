@@ -53,6 +53,16 @@ test('an active entry pulls in the entries it mentions, two hops deep', () => {
   assert.equal(picked.some((entry) => entry.keys.includes('orchard')), false);
 });
 
+test('activation never exceeds the eight-entry context budget', () => {
+  const entries = Array.from({ length: 12 }, (_, index) => ({
+    keys: ['lantern'],
+    content: `Lantern note ${index} carries enough words to count as real context.`,
+  }));
+  const book = { ...LOREBOOK_SEEDS[0], avatar: '', entries };
+  assert.equal(selectLoreEntries(book, 'raise the lantern').length, 8);
+  assert.equal(selectLoreEntries(book, '').length, 8);
+});
+
 test('world entries are selected by key and the rules stay clean', () => {
   const book = { ...LOREBOOK_SEEDS[0], avatar: '' };
   const storm = selectLoreEntries(book, 'The stormwall is moving again');
