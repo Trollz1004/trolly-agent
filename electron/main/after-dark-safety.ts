@@ -7,6 +7,8 @@ import { quarantineFlaggedMedia } from '../../src/lib/safety-quarantine.ts';
 export class AfterDarkSafetyInspector {
   private readonly baseUrl: string;
   private readonly model: string;
+  /** Named on any incident record, so a flag can be tied to the judge that raised it. */
+  readonly modelName: string;
   /** Where flagged evidence is locked. */
   private readonly dataDir: string;
   /** Sends the TEXT-ONLY alert to Josh. */
@@ -20,6 +22,7 @@ export class AfterDarkSafetyInspector {
   ) {
     this.baseUrl = baseUrl.replace(/\/+$/, '');
     this.model = model;
+    this.modelName = model;
     this.dataDir = dataDir;
     this.alerter = alerter ?? { sendText: async () => {} };
   }
@@ -85,7 +88,12 @@ export class AfterDarkSafetyInspector {
           + 'folder, logged, and Josh was alerted by text. Nothing was shown, shared, or deleted.',
         );
       }
-      throw new Error(`Local safety inspection was unavailable or uncertain; the render was discarded without saving. ${message}`);
+      // The judge could not clear the render. That is a refusal to DISPLAY it,
+      // not a deletion: the caller archives the bytes with a log line. Nothing
+      // is ever discarded without saving.
+      const unjudged = new Error(`Local safety inspection was unavailable or uncertain; the render was not shown. ${message}`);
+      (unjudged as any).unjudged = true;
+      throw unjudged;
     }
   }
 
@@ -98,7 +106,6 @@ export class AfterDarkSafetyInspector {
     const result = await quarantineFlaggedMedia(
       this.dataDir,
       {
-        kind: 'minor-risk',
         userAccount: context.userAccount,
         reason,
         prompt: context.prompt,

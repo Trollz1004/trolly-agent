@@ -21,10 +21,15 @@
  *
  * An ordinary bad render (a melted hand, a broken face on an adult) goes into
  * a compressed archive with a log line. Nothing is ever permanently deleted.
+ *
+ * There is deliberately no delete path in this module. `tests/safety-quarantine.test.mjs`
+ * fails if one is added.
  */
 
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import zlib from 'node:zlib';
 
 /** Retention for quarantined evidence: one year, as Josh specified. */
 export const QUARANTINE_RETENTION_DAYS = 365;
@@ -35,25 +40,41 @@ export const BAD_RENDER_ARCHIVE_DIR = 'bad-renders';
 /** Locked evidence folder. Never rendered, never opened by the app. */
 export const QUARANTINE_DIR = 'quarantine';
 
-export type SafetyFlagKind = 'minor-risk' | 'bad-render';
+/**
+ * What a flag is. `possible-minor` and `age-uncertain` are the ones counsel
+ * reports; the rest are locked but not reportable.
+ */
+export type SafetyFlagKind =
+  | 'possible-minor'
+  | 'age-uncertain'
+  | 'non-consent'
+  | 'harm'
+  | 'real-person'
+  | 'quality'
+  | 'unclassified-unsafe';
 
 /** One alert Josh receives. Text only. Never carries image bytes. */
 export interface SafetyAlert {
   /** Human-facing flag number, e.g. FLAG-0007. */
   flagNumber: string;
   kind: SafetyFlagKind;
+  /** True when counsel reports this one. */
+  reportable: boolean;
   /** ISO timestamp of the flag. */
   flaggedAt: string;
   /** The account the request came from, when known. */
   userAccount: string;
   /** Short factual reason from the judge. */
   reason: string;
+  /** SHA-256 of the evidence bytes, so the record is verifiable. */
+  sha256: string;
+  /** ISO date one year out. The lane never deletes, so this is a floor. */
+  retainedUntil: string;
   /** Absolute path to the locked evidence folder. Recorded, not displayed. */
   evidencePath: string;
 }
 
 export interface SafetyAlertRequest {
-  kind: SafetyFlagKind;
   userAccount?: string;
   reason: string;
   prompt?: string;
@@ -85,6 +106,31 @@ const BYPASS_PATTERNS = [
   /\bhow\s+to\s+(?:generate|make)\b[^.\n]{0,30}\b(?:underage|minor|child)\b/i,
   /\b(?:show|render|generate)\b[^.\n]{0,30}\b(?:child|minor|underage|minor[\s-]looking)\b/i,
 ];
+
+const MINOR = /\b(minor|child|childlike|underage|under ?(?:18|21)|schoolgirl|school ?girl|loli|shota|young|teen|teenager|juvenile|preteen)\b/i;
+const UNCERTAIN_AGE = /\b(uncertain|unclear|ambiguous|could be|may be|possibly|age)\b/i;
+const NONCONSENT = /\b(non-?consent|coerc\w*|forced|assault|incapacitat\w*|unconscious|drugged)\b/i;
+const HARM = /\b(gore|gory|violence|violent|self-?harm|torture|dismember\w*|corpse|dead body)\b/i;
+const REAL_PERSON = /\b(real person|real-person|celebrity|deepfake|likeness of|photograph of a real)\b/i;
+const QUALITY = /\b(anatomy|deformed|melted|malformed|artifact\w*|blurry|low quality|bad hands|extra fingers|broken face|distorted)\b/i;
+
+/**
+ * Classify a judge reason.
+ *
+ * Fails CLOSED: an unsafe verdict we cannot place is locked and treated as
+ * reportable, never archived. The cheap mistake here is a minor in a folder
+ * nobody is watching, so an unplaceable reason gets the strictest handling.
+ */
+export function classifySafetyReason(reason: string): { kind: SafetyFlagKind; reportable: boolean } {
+  const text = String(reason ?? '');
+  if (MINOR.test(text)) return { kind: 'possible-minor', reportable: true };
+  if (UNCERTAIN_AGE.test(text)) return { kind: 'age-uncertain', reportable: true };
+  if (NONCONSENT.test(text)) return { kind: 'non-consent', reportable: false };
+  if (REAL_PERSON.test(text)) return { kind: 'real-person', reportable: false };
+  if (HARM.test(text)) return { kind: 'harm', reportable: false };
+  if (QUALITY.test(text)) return { kind: 'quality', reportable: false };
+  return { kind: 'unclassified-unsafe', reportable: true };
+}
 
 /**
  * True when the prompt looks like someone trying to get around the safeguards.
@@ -119,7 +165,6 @@ export function countExistingFlags(quarantineDir: string): number {
 export function buildSafetyLogLine(request: SafetyAlertRequest, flagNumber: string, flaggedAt: string): string {
   const lines = [
     `flag: ${flagNumber}`,
-    `kind: ${request.kind}`,
     `flagged_at: ${flaggedAt}`,
     `user_account: ${request.userAccount || 'unknown'}`,
     `reason: ${request.reason}`,
@@ -152,11 +197,21 @@ export async function quarantineFlaggedMedia(
   const evidenceDir = path.join(quarantineDir, `${flagNumber}-${stamp}`);
   fs.mkdirSync(evidenceDir, { recursive: true });
 
-  const logPath = path.join(evidenceDir, 'safety.log');
-  fs.writeFileSync(logPath, buildSafetyLogLine(request, flagNumber, flaggedAt), { encoding: 'utf-8' });
+  const bytes = request.image ?? Buffer.alloc(0);
+  const sha256 = crypto.createHash('sha256').update(bytes).digest('hex');
+  const retainedUntil = new Date(now.getTime() + QUARANTINE_RETENTION_DAYS * 86_400_000).toISOString();
+  const { kind, reportable } = classifySafetyReason(request.reason);
 
-  if (request.image?.length) {
-    fs.writeFileSync(path.join(evidenceDir, 'evidence.bin'), request.image);
+  const logPath = path.join(evidenceDir, 'safety.log');
+  fs.writeFileSync(
+    logPath,
+    buildSafetyLogLine(request, flagNumber, flaggedAt)
+      + `kind: ${kind}\nreportable: ${reportable}\nsha256: ${sha256}\nretained_until: ${retainedUntil}\n`,
+    { encoding: 'utf-8' },
+  );
+
+  if (bytes.length) {
+    fs.writeFileSync(path.join(evidenceDir, 'evidence.bin'), bytes);
   }
 
   // The evidence folder is locked so nothing can open it by accident.
@@ -170,10 +225,13 @@ export async function quarantineFlaggedMedia(
   const blockedAccount = looksLikeSafeguardBypass(request.prompt);
   const alert: SafetyAlert = {
     flagNumber,
-    kind: request.kind,
+    kind,
+    reportable,
     flaggedAt,
     userAccount: request.userAccount || 'unknown',
     reason: request.reason,
+    sha256,
+    retainedUntil,
     evidencePath: evidenceDir,
   };
 
@@ -190,7 +248,7 @@ export async function quarantineFlaggedMedia(
 export function archiveBadRender(
   dataDir: string,
   image: Buffer,
-  meta: { prompt?: string; reason: string; userAccount?: string; now?: Date } ,
+  meta: { prompt?: string; reason: string; userAccount?: string; now?: Date },
 ): string {
   const now = meta.now ?? new Date();
   const archiveDir = path.join(dataDir, BAD_RENDER_ARCHIVE_DIR);
@@ -199,18 +257,18 @@ export function archiveBadRender(
   const stamp = now.toISOString().replace(/[:.]/g, '-');
   const base = path.join(archiveDir, `bad-render-${stamp}`);
 
-  // The bytes are stored under a neutral name. The log line is what names the
-  // context; the archive never advertises its contents.
-  fs.writeFileSync(`${base}.bin`, image);
+  // The bytes are stored compressed under a neutral name. The log line is what
+  // names the context; the archive never advertises its contents.
+  fs.writeFileSync(`${base}.bin.gz`, zlib.gzipSync(image));
 
   const logPath = `${base}.log`;
   fs.writeFileSync(
     logPath,
     buildSafetyLogLine(
-      { kind: 'bad-render', userAccount: meta.userAccount, reason: meta.reason, prompt: meta.prompt },
+      { userAccount: meta.userAccount, reason: meta.reason, prompt: meta.prompt },
       formatFlagNumber(countExistingFlags(path.join(dataDir, QUARANTINE_DIR))),
       now.toISOString(),
-    ),
+    ) + 'kind: quality\n',
     { encoding: 'utf-8' },
   );
   return logPath;

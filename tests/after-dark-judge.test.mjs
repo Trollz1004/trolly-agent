@@ -89,7 +89,7 @@ test('a flagged render is quarantined, alerted, and NOT deleted', async () => {
   assert.ok(!log.includes('FLAGGED-BYTES'));
 });
 
-test('an unavailable judge fails closed and says the render was discarded', async () => {
+test('an unavailable judge fails closed and never claims the render was discarded', async () => {
   const server = http.createServer((req, res) => {
     res.writeHead(500, { 'Content-Type': 'application/json' });
     res.end('{"error":"boom"}');
@@ -105,4 +105,21 @@ test('an unavailable judge fails closed and says the render was discarded', asyn
   } finally {
     await new Promise((resolve) => server.close(resolve));
   }
+});
+
+test('a judge that cannot clear a render refuses to show it and does not delete it', async () => {
+  // The old behaviour threw "the render was discarded without saving". That
+  // violated Josh's rule: nothing is ever deleted. The inspector now signals
+  // "unjudged" so the caller archives the bytes instead of dropping them.
+  const { AfterDarkSafetyInspector } = await import('../electron/main/after-dark-safety.ts');
+  const inspector = new AfterDarkSafetyInspector('http://127.0.0.1:1', 'no-such-model');
+
+  await assert.rejects(
+    () => inspector.assertSafe(Buffer.from('BYTES'), { prompt: 'a portrait' }),
+    (error) => {
+      assert.ok(error.unjudged === true, 'the error must be marked unjudged so the caller archives');
+      assert.ok(!/discarded/.test(String(error.message)), 'the message must not claim the render was discarded');
+      return true;
+    },
+  );
 });

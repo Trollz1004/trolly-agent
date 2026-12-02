@@ -10,6 +10,7 @@ import {
   buildAfterDarkWorkflow,
   imageBytesFromWebsocket,
 } from '../../src/lib/after-dark.ts';
+import { archiveBadRender } from '../../src/lib/safety-quarantine.ts';
 
 import type { AfterDarkSafetyInspector } from './after-dark-safety.ts';
 
@@ -155,11 +156,29 @@ export class AfterDarkClient {
           if (entry?.status?.status_str === 'error') throw new Error(historyError(entry));
           if (entry?.status?.completed && image) {
             const rendered: Buffer = image;
-            await this.safety.assertSafe(rendered, {
-              prompt: options.positive,
-              userAccount: context.userAccount,
-              logLines: [`checkpoint: ${options.checkpoint ?? 'default'}`],
-            });
+            try {
+              await this.safety.assertSafe(rendered, {
+                prompt: options.positive,
+                userAccount: context.userAccount,
+                logLines: [`checkpoint: ${options.checkpoint ?? 'default'}`],
+              });
+            } catch (error: any) {
+              // A flag was already locked, logged and alerted by the inspector.
+              // An unjudged render is not shown either, but it is ARCHIVED with
+              // a log line, never discarded. Nothing is ever deleted.
+              if (error?.unjudged) {
+                const archived = archiveBadRender(this.outputDir, rendered, {
+                  prompt: options.positive,
+                  reason: `unjudged: ${String(error?.message ?? error)}`,
+                  userAccount: context.userAccount,
+                });
+                throw new Error(
+                  'The local safety inspection could not clear this render, so it was not shown. '
+                  + `It was compressed into the archive, not deleted. Archived as ${path.basename(archived)}.`,
+                );
+              }
+              throw error;
+            }
             fs.mkdirSync(this.outputDir, { recursive: true });
             const file = path.join(this.outputDir, `trolly-after-dark-${promptId}.png`);
             fs.writeFileSync(file, rendered);
