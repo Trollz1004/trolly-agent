@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { VRM } from '@pixiv/three-vrm';
 
-import type { GarmentCategory, StudioGarment } from './studio-types.js';
+import type { GarmentCategory, StudioGarment } from './studio-types.ts';
 
 export interface GarmentPieceSpec {
   shape: 'sphere' | 'cylinder' | 'dress';

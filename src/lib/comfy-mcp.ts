@@ -1,4 +1,4 @@
-import type { TaskRoute } from './task-router.js';
+import type { TaskRoute } from './task-router.ts';
 
 /** https://ollama.com/artokun/gemma4-comfyui-mcp — trained only for comfyui-mcp. */
 export const COMFY_MCP_MODEL = 'artokun/gemma4-comfyui-mcp:e2b';

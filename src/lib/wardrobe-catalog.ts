@@ -1,4 +1,4 @@
-import type { GarmentCategory } from './studio-types.js';
+import type { GarmentCategory } from './studio-types.ts';
 
 export interface WardrobePick {
   id: string;

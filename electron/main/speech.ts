@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-import { DEFAULT_VOICE, FEMALE_VOICES, isNaturalVoice, type SpeechVoice } from '../../src/lib/voices.js';
+import { DEFAULT_VOICE, FEMALE_VOICES, isNaturalVoice, type SpeechVoice } from '../../src/lib/voices.ts';
 
 export interface SpeechStatus {
   state: 'idle' | 'loading' | 'ready' | 'generating' | 'error';

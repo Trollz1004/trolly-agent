@@ -1,6 +1,6 @@
 import path from 'node:path';
 
-import type { ComfyPromptGraph } from './comfyui.js';
+import type { ComfyPromptGraph } from './comfyui.ts';
 import {
   AFTER_DARK_DEFAULT_NEGATIVE,
   AFTER_DARK_DEFAULT_POSITIVE,

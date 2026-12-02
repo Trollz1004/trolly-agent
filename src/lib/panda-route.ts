@@ -1,4 +1,4 @@
-import type { TaskRoute } from './task-router.js';
+import type { TaskRoute } from './task-router.ts';
 
 export interface LocalModelRef {
   name: string;

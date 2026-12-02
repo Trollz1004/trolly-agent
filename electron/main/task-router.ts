@@ -1,7 +1,7 @@
 import { assignComfyMcp } from '../../src/lib/comfy-mcp.ts';
 import { applyAgencyChoice, applyPandaChoice, chooseLocalSkill, pandaAgencyRequest, pandaRouteRequest } from '../../src/lib/panda-route.ts';
 import { AGENCY_DIVISIONS, fallbackSpecialist } from '../../src/lib/agency-roster.ts';
-import { routeTaskDeterministic, type TaskRoute } from '../../src/lib/task-router.js';
+import { routeTaskDeterministic, type TaskRoute } from '../../src/lib/task-router.ts';
 
 /** Panda picks the local model. Studio assignment stays in the deterministic map. */
 export class JevTaskRouter {

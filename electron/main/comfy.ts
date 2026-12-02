@@ -13,7 +13,7 @@ import {
   buildZImageWorkflow,
   comfyViewUrl,
   parseComfyHistoryImage,
-} from '../../src/lib/comfyui.js';
+} from '../../src/lib/comfyui.ts';
 
 export interface GenerateOptions {
   positive: string;

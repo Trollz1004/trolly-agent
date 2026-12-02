@@ -3,35 +3,36 @@ import path from 'node:path';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
-import { McpSupervisor } from './mcp-supervisor.js';
-import { OllamaClient } from './ollama.js';
-import { ComfyClient } from './comfy.js';
-import { AfterDarkClient } from './after-dark.js';
-import { AfterDarkSafetyInspector } from './after-dark-safety.js';
-import { JevTaskRouter } from './task-router.js';
-import { StudioStore } from './studio.js';
-import { HermesReviewer } from './hermes-review.js';
-import { SpeechClient } from './speech.js';
-import { MindStore } from './mind.js';
-import { assertAfterDarkPrompt, resolveAfterDarkOutputDir } from '../../src/lib/after-dark.js';
-import { assertAgeVerified, assertVaultAccess } from '../../src/lib/access-policy.js';
-import { isLocalAudioTranscriptionRequest } from '../../src/lib/audio-transcription.js';
+import { McpSupervisor } from './mcp-supervisor.ts';
+import { OllamaClient } from './ollama.ts';
+import { ComfyClient } from './comfy.ts';
+import { AfterDarkClient } from './after-dark.ts';
+import { AfterDarkSafetyInspector } from './after-dark-safety.ts';
+import { HermesSafetyAlerter } from './safety-alert.ts';
+import { JevTaskRouter } from './task-router.ts';
+import { StudioStore } from './studio.ts';
+import { HermesReviewer } from './hermes-review.ts';
+import { SpeechClient } from './speech.ts';
+import { MindStore } from './mind.ts';
+import { assertAfterDarkPrompt, resolveAfterDarkOutputDir } from '../../src/lib/after-dark.ts';
+import { assertAgeVerified, assertVaultAccess } from '../../src/lib/access-policy.ts';
+import { isLocalAudioTranscriptionRequest } from '../../src/lib/audio-transcription.ts';
 import {
   assertAdultContent21Plus,
   assertCleanPrompt,
   assertCleanResponse,
   assertMcpToolOutput,
   assertStandardMediaPrompt,
-} from '../../src/lib/content-policy.js';
-import { SessionMode, type SessionModeSnapshot } from '../../src/lib/session-mode.js';
-import { MediaVault } from './vault.js';
-import { GLANCE_NEWS_URL } from '../../src/lib/glance-cover.js';
-import { harnessById } from '../../src/lib/harness.js';
-import { AgentRegistry } from './agent-registry.js';
-import { ProviderClient } from './provider.js';
-import { WorkspaceStore } from './workspace.js';
-import { resolveTrollyDataPaths } from './data-paths.js';
-import { COMFY_MCP_MODEL, comfyToolMenu } from '../../src/lib/comfy-mcp.js';
+} from '../../src/lib/content-policy.ts';
+import { SessionMode, type SessionModeSnapshot } from '../../src/lib/session-mode.ts';
+import { MediaVault } from './vault.ts';
+import { GLANCE_NEWS_URL } from '../../src/lib/glance-cover.ts';
+import { harnessById } from '../../src/lib/harness.ts';
+import { AgentRegistry } from './agent-registry.ts';
+import { ProviderClient } from './provider.ts';
+import { WorkspaceStore } from './workspace.ts';
+import { resolveTrollyDataPaths } from './data-paths.ts';
+import { COMFY_MCP_MODEL, comfyToolMenu } from '../../src/lib/comfy-mcp.ts';
 
 const __dirname_ = path.dirname(fileURLToPath(import.meta.url));
 const APP_ROOT = path.resolve(__dirname_, '..', '..', '..');
@@ -54,7 +55,13 @@ const comfy = new ComfyClient('http://127.0.0.1:8188', DATA_DIR);
 const afterDark = new AfterDarkClient(
   'http://127.0.0.1:8188',
   resolveAfterDarkOutputDir(process.env, DATA_DIR, APP_ROOT),
-  new AfterDarkSafetyInspector('http://127.0.0.1:11434', process.env.TROLLY_SAFETY_VISION_MODEL || 'qwen2.5vl:7b'),
+  new AfterDarkSafetyInspector(
+    'http://127.0.0.1:11434',
+    process.env.TROLLY_SAFETY_VISION_MODEL || 'robit/ornith-1.5-obliterated:9b',
+    DATA_DIR,
+    // Text-only alerts to Josh through Hermes' own messaging channel.
+    new HermesSafetyAlerter(process.env.TROLLY_HERMES_BIN || 'hermes', process.env.TROLLY_SAFETY_ALERT_TARGET || 'telegram'),
+  ),
 );
 const speech = new SpeechClient(DATA_DIR, (status) => {
   mainWindow?.webContents.send('trolly:speech:status', status);

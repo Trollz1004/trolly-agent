@@ -4,8 +4,8 @@ import { computed, nextTick, onMounted, ref } from 'vue';
 import AvatarStage from '../components/AvatarStage.vue';
 import SafeMedia from '../components/SafeMedia.vue';
 import { appMode } from '../lib/mode';
-import type { GarmentCategory, StudioActor, StudioDoc, StudioGarment, StudioScene } from '../lib/studio-types.js';
-import { WARDROBE_CATALOG } from '../lib/wardrobe-catalog.js';
+import type { GarmentCategory, StudioActor, StudioDoc, StudioGarment, StudioScene } from '../lib/studio-types.ts';
+import { WARDROBE_CATALOG } from '../lib/wardrobe-catalog.ts';
 
 type Tab = 'wardrobe' | 'actors' | 'scenes';
 const tabs: { id: Tab; label: string }[] = [

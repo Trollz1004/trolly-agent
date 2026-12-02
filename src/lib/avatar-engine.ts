@@ -14,9 +14,9 @@ import {
   mouthShapes,
   normalizeAudioLevel,
   type AvatarEmotion,
-} from './avatar-motion';
-import { AvatarWardrobe } from './avatar-wardrobe';
-import type { StudioGarment } from './studio-types.js';
+} from './avatar-motion.ts';
+import { AvatarWardrobe } from './avatar-wardrobe.ts';
+import type { StudioGarment } from './studio-types.ts';
 
 export type AvatarFraming = 'full' | 'portrait';
 export type AvatarQuality = 'low' | 'balanced' | 'high';

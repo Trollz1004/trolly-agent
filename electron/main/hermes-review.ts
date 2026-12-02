@@ -1,4 +1,4 @@
-import { sanitizeHermesReviewPacket, type HermesReviewPacket } from '../../src/lib/hermes-review.js';
+import { sanitizeHermesReviewPacket, type HermesReviewPacket } from '../../src/lib/hermes-review.ts';
 
 /** Optional Hermes ethics/QA review through the user's local Hermes proxy. */
 export class HermesReviewer {

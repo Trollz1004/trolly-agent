@@ -3,7 +3,7 @@ import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
 
 import { AvatarEngine, type AvatarFraming, type AvatarQuality } from '../lib/avatar-engine';
 import { detectEmotion, type AvatarEmotion } from '../lib/avatar-motion';
-import type { StudioGarment } from '../lib/studio-types.js';
+import type { StudioGarment } from '../lib/studio-types.ts';
 
 const emit = defineEmits<{
   (event: 'speaking-change', speaking: boolean): void;

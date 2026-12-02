@@ -1,7 +1,7 @@
 /** The typed surface the preload script exposes to the renderer. */
-import type { NewActor, NewGarment, NewScene, StudioDoc } from './lib/studio-types.js';
-import type { AgentProfile } from './lib/agency-roster.js';
-import type { HarnessId } from './lib/harness.js';
+import type { NewActor, NewGarment, NewScene, StudioDoc } from './lib/studio-types.ts';
+import type { AgentProfile } from './lib/agency-roster.ts';
+import type { HarnessId } from './lib/harness.ts';
 
 export interface McpTool {
   name: string;
