@@ -29,3 +29,5 @@ Follow `AGENTS.md`. This file exists so Claude loads the same rules.
 - The knowledge graph is Graphify, a stdio MCP server registered in Hermes (13 tools). Its artifact is `graphify-out/`, which stays uncommitted and skips `.env` files as sensitive.
 - If you change behavior, update `AGENTS.md`, this file, and `GEMINI.md` before the commit.
 - Do not commit password probes, `.env`, or `graphify-out/`.
+
+- **Lane boundary is enforced by git, not by convention.** This repo carries a pre-push hook (`scripts/hook-pre-push-lane.sh`) that refuses a push whose target remote is owned by the other lane. Install it with `git config --local lane.identity nsfw` and `cp scripts/hook-pre-push-lane.sh .git/hooks/pre-push`. The lane credential helper lives at `C:/git-helpers/gh-lane.sh` and is set repo-local by `C:/git-helpers/lane-init.sh`, which also installs the hook. Run `lane-init.sh` right after cloning, before the first push.

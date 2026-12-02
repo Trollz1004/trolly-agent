@@ -4,6 +4,8 @@ Read this before editing `youandinotai/trolly-agent`. The same rules are in `CLA
 
 ## Identity
 
+- **Lane boundary is enforced by git, not by convention.** This repo carries a pre-push hook (`scripts/hook-pre-push-lane.sh`) that refuses a push whose target remote is owned by the other lane. Install it with `git config --local lane.identity nsfw` and `cp scripts/hook-pre-push-lane.sh .git/hooks/pre-push`. The lane credential helper lives at `C:/git-helpers/gh-lane.sh` and is set repo-local by `C:/git-helpers/lane-init.sh`, which also installs the hook. Run `lane-init.sh` right after cloning, before the first push.
+
 - This repo is the only GitHub repo for this node. Push only as `youandinotai`.
 - Never fetch, clone, or push a Trollz1004 repo from this lane.
 - Healthcare is not a router option. Do not add it to agency cards or specialist lists.
