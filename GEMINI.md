@@ -21,3 +21,5 @@ Follow `AGENTS.md`. This file exists so Gemini loads the same rules.
 - Wardrobe defaults to All and a Clean top. Ghost garment IDs are pruned on studio read.
 - If you change behavior, update `AGENTS.md`, `CLAUDE.md`, and this file before the commit.
 - Do not commit password probes, `.env`, or `graphify-out/`.
+
+- **Lane boundary is enforced by git, not by convention.** This repo carries a pre-push hook (`scripts/hook-pre-push-lane.sh`) that refuses a push whose target remote is owned by the other lane. Install it with `git config --local lane.identity sfw` and `cp scripts/hook-pre-push-lane.sh .git/hooks/pre-push`. The lane credential helper lives at `C:/git-helpers/gh-lane.sh` and is set repo-local by `C:/git-helpers/lane-init.sh`, which also installs the hook. Run `lane-init.sh` right after cloning, before the first push.
