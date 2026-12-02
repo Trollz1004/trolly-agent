@@ -9,9 +9,9 @@ import {
   assertAfterDarkPrompt,
   buildAfterDarkWorkflow,
   imageBytesFromWebsocket,
-} from '../../src/lib/after-dark.js';
+} from '../../src/lib/after-dark.ts';
 
-import type { AfterDarkSafetyInspector } from './after-dark-safety.js';
+import type { AfterDarkSafetyInspector } from './after-dark-safety.ts';
 
 export interface AfterDarkGenerateOptions {
   positive?: string;
@@ -92,7 +92,10 @@ export class AfterDarkClient {
     return socket;
   }
 
-  async generate(options: AfterDarkGenerateOptions): Promise<{
+  async generate(
+    options: AfterDarkGenerateOptions,
+    context: { userAccount?: string } = {},
+  ): Promise<{
     promptId: string;
     file: string;
     url: string;
@@ -152,7 +155,11 @@ export class AfterDarkClient {
           if (entry?.status?.status_str === 'error') throw new Error(historyError(entry));
           if (entry?.status?.completed && image) {
             const rendered: Buffer = image;
-            await this.safety.assertSafe(rendered);
+            await this.safety.assertSafe(rendered, {
+              prompt: options.positive,
+              userAccount: context.userAccount,
+              logLines: [`checkpoint: ${options.checkpoint ?? 'default'}`],
+            });
             fs.mkdirSync(this.outputDir, { recursive: true });
             const file = path.join(this.outputDir, `trolly-after-dark-${promptId}.png`);
             fs.writeFileSync(file, rendered);

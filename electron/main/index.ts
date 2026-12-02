@@ -3,35 +3,51 @@ import path from 'node:path';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
-import { McpSupervisor } from './mcp-supervisor.js';
-import { OllamaClient } from './ollama.js';
-import { ComfyClient } from './comfy.js';
-import { AfterDarkClient } from './after-dark.js';
-import { AfterDarkSafetyInspector } from './after-dark-safety.js';
-import { JevTaskRouter } from './task-router.js';
-import { StudioStore } from './studio.js';
-import { HermesReviewer } from './hermes-review.js';
-import { SpeechClient } from './speech.js';
-import { MindStore } from './mind.js';
-import { assertAfterDarkPrompt, resolveAfterDarkOutputDir } from '../../src/lib/after-dark.js';
-import { assertAgeVerified, assertVaultAccess } from '../../src/lib/access-policy.js';
-import { isLocalAudioTranscriptionRequest } from '../../src/lib/audio-transcription.js';
+import { McpSupervisor } from './mcp-supervisor.ts';
+import { OllamaClient } from './ollama.ts';
+import { ComfyClient } from './comfy.ts';
+import { AfterDarkClient } from './after-dark.ts';
+import { AfterDarkSafetyInspector } from './after-dark-safety.ts';
+import { HermesSafetyAlerter } from './safety-alert.ts';
+import { JevTaskRouter } from './task-router.ts';
+import { StudioStore } from './studio.ts';
+import { HermesReviewer } from './hermes-review.ts';
+import { SpeechClient } from './speech.ts';
+import { MindStore } from './mind.ts';
+import { assertAfterDarkPrompt, resolveAfterDarkOutputDir } from '../../src/lib/after-dark.ts';
+import { assertAgeVerified, assertVaultAccess } from '../../src/lib/access-policy.ts';
+import { isLocalAudioTranscriptionRequest } from '../../src/lib/audio-transcription.ts';
 import {
   assertAdultContent21Plus,
   assertCleanPrompt,
   assertCleanResponse,
   assertMcpToolOutput,
   assertStandardMediaPrompt,
-} from '../../src/lib/content-policy.js';
-import { SessionMode, type SessionModeSnapshot } from '../../src/lib/session-mode.js';
-import { MediaVault } from './vault.js';
-import { GLANCE_NEWS_URL } from '../../src/lib/glance-cover.js';
-import { harnessById } from '../../src/lib/harness.js';
-import { AgentRegistry } from './agent-registry.js';
-import { ProviderClient } from './provider.js';
-import { WorkspaceStore } from './workspace.js';
-import { resolveTrollyDataPaths } from './data-paths.js';
-import { COMFY_MCP_MODEL, comfyToolMenu } from '../../src/lib/comfy-mcp.js';
+} from '../../src/lib/content-policy.ts';
+import { SessionMode, type SessionModeSnapshot } from '../../src/lib/session-mode.ts';
+import { MediaVault } from './vault.ts';
+import { GLANCE_NEWS_URL } from '../../src/lib/glance-cover.ts';
+import { harnessById } from '../../src/lib/harness.ts';
+import { AgentRegistry } from './agent-registry.ts';
+import { ProviderClient } from './provider.ts';
+import { WorkspaceStore } from './workspace.ts';
+import { WorldStore } from './worlds.ts';
+import { StarterGenerator } from './starter-generator.ts';
+import { CloudMediaClient } from './cloud-media.ts';
+import { MaestroClient } from './maestro-client.ts';
+import { StudioClient } from './studio-client.ts';
+import { builtinTools, runBuiltinTool } from '../../src/lib/builtin-tools.ts';
+import { buildScenery } from '../../src/lib/scenery.ts';
+import { probeAllBackends } from '../../src/lib/media-backends.ts';
+import {
+  emptyGraph,
+  note as addSessionNote,
+  remember,
+  search as searchMemories,
+  type SessionGraph,
+} from '../../src/lib/session-memory.ts';
+import { resolveTrollyDataPaths } from './data-paths.ts';
+import { COMFY_MCP_MODEL, comfyToolMenu } from '../../src/lib/comfy-mcp.ts';
 
 const __dirname_ = path.dirname(fileURLToPath(import.meta.url));
 const APP_ROOT = path.resolve(__dirname_, '..', '..', '..');
@@ -54,7 +70,13 @@ const comfy = new ComfyClient('http://127.0.0.1:8188', DATA_DIR);
 const afterDark = new AfterDarkClient(
   'http://127.0.0.1:8188',
   resolveAfterDarkOutputDir(process.env, DATA_DIR, APP_ROOT),
-  new AfterDarkSafetyInspector('http://127.0.0.1:11434', process.env.TROLLY_SAFETY_VISION_MODEL || 'qwen2.5vl:7b'),
+  new AfterDarkSafetyInspector(
+    'http://127.0.0.1:11434',
+    process.env.TROLLY_SAFETY_VISION_MODEL || 'robit/ornith-1.5-obliterated:9b',
+    DATA_DIR,
+    // Text-only alerts to Josh through Hermes' own messaging channel.
+    new HermesSafetyAlerter(process.env.TROLLY_HERMES_BIN || 'hermes', process.env.TROLLY_SAFETY_ALERT_TARGET || 'telegram'),
+  ),
 );
 const speech = new SpeechClient(DATA_DIR, (status) => {
   mainWindow?.webContents.send('trolly:speech:status', status);
@@ -63,6 +85,22 @@ const mind = new MindStore(DATA_DIR);
 const contentMode = new SessionMode();
 contentMode.restore(mind.readPreferences());
 const studio = new StudioStore(DATA_PATHS.studioDir, { sourceRoot: APP_ROOT });
+const worlds = new WorldStore(DATA_PATHS.worldDir, { sourceRoot: APP_ROOT });
+// The cloud gateway lives on the LAN. Credentials come from the gateway's
+// own service; the key is read from the environment and never stored.
+const CLOUD_MEDIA_URL = process.env.TROLLY_CLOUD_MEDIA_URL || 'http://192.168.0.15:20128/v1';
+const CLOUD_MEDIA_KEY = process.env.TROLLY_CLOUD_MEDIA_KEY || process.env.OMNIROUTE_API_KEY || '';
+const cloudMedia = new CloudMediaClient({
+  baseUrl: CLOUD_MEDIA_URL,
+  apiKey: CLOUD_MEDIA_KEY,
+});
+const studioMedia = new StudioClient(process.env.TROLLY_STUDIO_URL || 'http://127.0.0.1:8080');
+const maestroMedia = new MaestroClient({
+  baseUrl: process.env.TROLLY_MAESTRO_URL || 'http://127.0.0.1:7860',
+  apiKey: process.env.TROLLY_MAESTRO_KEY || '',
+});
+const starters = new StarterGenerator(worlds, comfy, cloudMedia, studioMedia, maestroMedia);
+let sessionGraph: SessionGraph = emptyGraph();
 const hermes = new HermesReviewer(process.env.TROLLY_HERMES_URL || 'http://127.0.0.1:8645');
 
 function publishMode(state: SessionModeSnapshot = contentMode.snapshot()): void {
@@ -347,6 +385,44 @@ function createTray() {
 }
 
 /* ------------------------------------------------------------------ */
+/* Built-in agent tools: worlds, scenery, session memory                */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Run one of Trolly's own tools. The world and memory tools never touch an
+ * MCP server, so they stay available even with nothing connected.
+ */
+async function runBuiltinAgentTool(name: string, args: Record<string, unknown>): Promise<string> {
+  const context = {
+    worlds: worlds.read(),
+    graph: sessionGraph,
+    scenery: (worldId: string, variant: number) => buildScenery(worldId, variant),
+  };
+  if (name === 'memory_remember') {
+    const kind = String(args.kind ?? 'fact') as any;
+    sessionGraph = remember(sessionGraph, {
+      kind,
+      title: String(args.title ?? ''),
+      content: String(args.content ?? ''),
+      tags: Array.isArray(args.tags) ? args.tags.map(String) : [],
+    });
+    return `Remembered "${String(args.title ?? '')}".`;
+  }
+  if (name === 'memory_note') {
+    sessionGraph = addSessionNote(sessionGraph, String(args.text ?? ''));
+    return 'Note recorded.';
+  }
+  if (name === 'memory_search') {
+    const hits = searchMemories(sessionGraph, String(args.query ?? ''));
+    return hits.length
+      ? hits.map((node) => `${node.title}: ${node.content}`).join('\n')
+      : 'No matching memories.';
+  }
+  const result = runBuiltinTool(context, name, args);
+  return typeof result.text === 'string' ? result.text : JSON.stringify(result.data);
+}
+
+/* ------------------------------------------------------------------ */
 /* IPC: renderer -> main                                               */
 /* ------------------------------------------------------------------ */
 
@@ -359,6 +435,50 @@ function registerIpc() {
   ipcMain.handle('trolly:ollama:pull', async (_e, name: string) => ollama.pullModel(name));
   ipcMain.handle('trolly:ollama:delete', async (_e, name: string) => ollama.deleteModel(name));
   ipcMain.handle('trolly:provider:models', async (_e, input) => provider.listModels(input));
+  ipcMain.handle('trolly:agent:chat', async (_e, input) => {
+    const messages = Array.isArray(input?.messages) ? input.messages : [];
+    const adult = contentMode.snapshot().adult;
+    const lastUser = [...messages].reverse().find((m: any) => m.role === 'user');
+    const userText = String(lastUser?.content ?? '');
+    if (adult) assertAdultContent21Plus(userText);
+    else assertCleanPrompt(userText);
+    const context = {
+      worlds: worlds.read(),
+      graph: sessionGraph,
+      scenery: (worldId: string, variant: number) => buildScenery(worldId, variant),
+    };
+    const menu = builtinTools(context);
+    const turn = await ollama.chatTurn({
+      model: String(input?.model ?? ''),
+      messages,
+      temperature: Number(input?.temperature ?? 0.7),
+      maxTokens: Number(input?.maxTokens ?? 1024),
+      tools: menu.map((tool) => ({
+        type: 'function' as const,
+        function: { name: tool.name, description: tool.description, parameters: tool.parameters },
+      })),
+    });
+    if (!turn.toolCalls.length) return turn.content.trim() || turn.thinking.trim();
+    const notes: string[] = [];
+    for (const call of turn.toolCalls.slice(0, 4)) {
+      try {
+        notes.push(await runBuiltinAgentTool(call.function.name, call.function.arguments ?? {}));
+      } catch (err: any) {
+        notes.push(`tool error: ${String(err?.message ?? err)}`);
+      }
+    }
+    const followUp = await ollama.chatTurn({
+      model: String(input?.model ?? ''),
+      messages: [
+        ...messages,
+        { role: 'assistant', content: turn.content.trim() || 'Using tools.' },
+        { role: 'user', content: `Tool results:\n${notes.join('\n')}\n\nAnswer using these results.` },
+      ],
+      temperature: Number(input?.temperature ?? 0.7),
+      maxTokens: Number(input?.maxTokens ?? 1024),
+    });
+    return followUp.content.trim() || followUp.thinking.trim() || notes.join('\n');
+  });
   ipcMain.handle('trolly:provider:chat', async (_e, input) => {
     if (input?.model === COMFY_MCP_MODEL && harnessById(input.provider).adapter === 'ollama') {
       return runComfyMcpChat(input);
@@ -486,6 +606,38 @@ function registerIpc() {
     return vault.remove(name);
   });
   ipcMain.handle('trolly:studio:read', async () => studio.read());
+  ipcMain.handle('trolly:media:backends', async () => probeAllBackends());
+  ipcMain.handle('trolly:worlds:list', async () => worlds.read());
+  ipcMain.handle('trolly:worlds:scenery', async (_e, worldId: string, variant: number) =>
+    worlds.setScenery(worldId, variant));
+  ipcMain.handle('trolly:worlds:generate-starters', async (_e, payload) => {
+    const doc = worlds.get(payload?.worldId);
+    if (!doc) throw new Error('Unknown world.');
+    const lorebook = doc.world.lorebooks.find((item) => item.id === payload?.lorebookId);
+    if (!lorebook) throw new Error('Unknown lorebook.');
+    // The caller may name a backend; otherwise the environment decides.
+    const requested = String(payload?.backend ?? process.env.TROLLY_MEDIA_BACKEND ?? 'comfyui');
+    const backend = (['comfyui', 'studio', 'maestro', 'cloud'].includes(requested)
+      ? requested
+      : 'comfyui') as 'comfyui' | 'studio' | 'maestro' | 'cloud';
+    // Record each asset as it lands, so a later failure keeps the work
+    // that already succeeded.
+    const result = await starters.generate(lorebook, doc.world.id, {
+      backend,
+      cloudBaseUrl: CLOUD_MEDIA_URL,
+      cloudImageModel: process.env.TROLLY_CLOUD_IMAGE_MODEL,
+      cloudVideoModel: process.env.TROLLY_CLOUD_VIDEO_MODEL,
+      checkpoint: process.env.TROLLY_IMAGE_CHECKPOINT,
+      // Use the video checkpoint the machine actually has, unless the user
+      // named one. This is what lets the clip render locally.
+      videoCheckpoint: process.env.TROLLY_VIDEO_CHECKPOINT
+        ?? (await comfy.listVideoCheckpoints())[0],
+      studioModel: process.env.TROLLY_STUDIO_MODEL,
+      maestroModel: process.env.TROLLY_MAESTRO_MODEL,
+    }, (asset) => worlds.addAsset(asset));
+    for (const asset of result.assets) worlds.addAsset(asset);
+    return result;
+  });
   ipcMain.handle('trolly:studio:garment:save', async (_e, payload) => studio.saveGarment(payload));
   ipcMain.handle('trolly:studio:actor:save', async (_e, payload) => studio.saveActor(payload));
   ipcMain.handle('trolly:studio:scene:save', async (_e, payload) => studio.saveScene(payload));

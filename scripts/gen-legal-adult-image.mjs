@@ -1,8 +1,8 @@
 import { buildTxt2ImgWorkflow } from '../src/lib/comfyui.ts';
 import { safetyVerdict } from '../src/lib/safety-gate.ts';
 
-const BASE = 'http://192.168.0.8:8188';
-const OUT = 'D:/Trolly/data/gates-media';
+const BASE = 'http://127.0.0.1:8188';
+const OUT = 'C:/Users/joshi/AppData/Local/hermes/cache/scratch/gates-media';
 
 // The judge route: an explicit legal adult, legal and consensual, with the
 // locked negative floor. This is a dev-case test, not a shipped product.

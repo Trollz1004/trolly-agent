@@ -8,12 +8,19 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 import {
+  buildImg2ImgWorkflow,
+  buildLtxImgToVideoWorkflow,
+  buildLtxVideoWorkflow,
   buildLtxvVideoWorkflow,
   buildTxt2ImgWorkflow,
+  buildZImageImg2ImgWorkflow,
   buildZImageWorkflow,
   comfyViewUrl,
+  isLtx09Checkpoint,
   parseComfyHistoryImage,
-} from '../../src/lib/comfyui.js';
+  requireImageCheckpoint,
+  requireVideoCheckpoint,
+} from '../../src/lib/comfyui.ts';
 
 export interface GenerateOptions {
   positive: string;
@@ -25,11 +32,19 @@ export interface GenerateOptions {
   cfg?: number;
   checkpoint?: string;
   filenamePrefix?: string;
-  mode?: 'image' | 'video';
+  mode?: 'image' | 'video' | 'img2img';
   /** Video duration in seconds (video mode). */
   duration?: number;
   frameRate?: number;
   generateAudio?: boolean;
+  /** Absolute path of the anchor still that conditions this render. */
+  sourceImage?: string;
+  /** How much of the anchor to keep (img2img mode). */
+  denoise?: number;
+  /** Text encoder for a standalone video model. */
+  textEncoder?: string;
+  /** How strongly the anchor still conditions the clip (video mode). */
+  strength?: number;
 }
 
 export class ComfyClient {
@@ -37,6 +52,12 @@ export class ComfyClient {
 
   private url(p: string) {
     return `${this.baseUrl.replace(/\/+$/, '')}${p}`;
+  }
+
+  /** The LTX video checkpoint the machine has, if any. */
+  async listVideoCheckpoints(): Promise<string[]> {
+    const inventory = await this.inventory();
+    return inventory.checkpoints.filter((name) => /ltx/i.test(name));
   }
 
   /** Read the checkpoint names the running ComfyUI actually has. */
@@ -78,6 +99,26 @@ export class ComfyClient {
   }
 
   /** Files the backend has already written, newest first. */
+  /**
+   * Send a local file to ComfyUI's input folder and return the name the
+   * LoadImage node will know it by. This is how a still becomes the
+   * identity anchor for the next still and for the clip.
+   */
+  async uploadInput(filePath: string): Promise<string> {
+    const bytes = fs.readFileSync(filePath);
+    const form = new FormData();
+    form.append('image', new Blob([bytes]), path.basename(filePath));
+    form.append('overwrite', 'true');
+    form.append('type', 'input');
+    const res = await fetch(this.url('/upload/image'), { method: 'POST', body: form });
+    if (!res.ok) {
+      throw new Error(`ComfyUI /upload/image failed: ${res.status}`);
+    }
+    const body = (await res.json()) as { name?: string; subfolder?: string };
+    if (!body.name) throw new Error('ComfyUI upload returned no file name');
+    return body.subfolder ? `${body.subfolder}/${body.name}` : body.name;
+  }
+
   async outputs(limit = 40): Promise<{ filename: string; url: string }[]> {
     try {
       const res = await fetch(this.url('/history?max_items=' + limit));
@@ -122,24 +163,109 @@ export class ComfyClient {
   /** Submit a txt2img graph and return the rendered image as a local file. */
   async generate(options: GenerateOptions) {
     const opts = { ...options };
-    if (opts.mode !== 'video' && !opts.checkpoint) {
-      const [first] = await this.listCheckpoints();
-      if (first) opts.checkpoint = first;
-    }
-    // The builder has to match the model the user picked:
-    //  - a full checkpoint (SDXL, so Pony and Illustrious) uses the classic
-    //    checkpoint -> KSampler chain;
-    //  - a standalone diffusion model (Z-Image Turbo, LTX) has its own
-    //    loader and sampler config.
-    const chosen = (opts.checkpoint ?? '').toLowerCase();
-    const isStandaloneDiffusion = chosen.includes('z_image') || chosen.includes('z-image');
+    // What the caller named, as opposed to what we pick for them. The two
+    // must not be confused: a model the user named always wins, but a model
+    // we auto-detect does not get to override the preferred default.
+    const explicitCheckpoint = opts.checkpoint;
+    const inventory = await this.inventory();
 
+    // A standalone Z-Image build lives in diffusion_models/, not in
+    // checkpoints/, and it brings its own VAE and text encoder.
+    const zImageBuild =
+      inventory.diffusionModels.find((name) => /z[-_]?image/i.test(name)) ??
+      (explicitCheckpoint && /z[-_]?image/i.test(explicitCheckpoint)
+        ? explicitCheckpoint
+        : undefined);
+
+    let zImageOptions = opts as any;
+    if (zImageBuild) {
+      zImageOptions = {
+        ...opts,
+        unetName: zImageBuild,
+        textEncoder: inventory.textEncoders.find((name) => /qwen_3_4b/i.test(name))
+          ?? inventory.textEncoders[0],
+        vaeName: inventory.vaes.find((name: string) => /^ae\.safetensors$/i.test(name))
+          ?? inventory.vaes[0],
+      };
+      // The caller carries sampler settings for an SDXL checkpoint, where 30
+      // steps at cfg 7 is right. Z-Image Turbo is distilled and wants its own
+      // sampler settings, so the inherited ones are dropped and the model's
+      // defaults apply.
+      delete zImageOptions.steps;
+      delete zImageOptions.cfg;
+      delete zImageOptions.sampler;
+      delete zImageOptions.scheduler;
+    }
+
+    // Which chain this render uses:
+    //  - a Z-Image build has its own loader, sampler and VAE;
+    //  - a full checkpoint (SDXL, so Pony and Illustrious) uses the classic
+    //    checkpoint -> KSampler chain.
+    // The anchor and the stills derived from it must agree, so the choice is
+    // made the same way for both.
+    let useZImage = false;
+    if (opts.mode !== 'video') {
+      if (explicitCheckpoint) {
+        // The user named a model. That model wins, even when a Z-Image build
+        // is also installed.
+        useZImage = /z[-_]?image/i.test(explicitCheckpoint);
+        if (!useZImage) {
+          opts.checkpoint = requireImageCheckpoint(explicitCheckpoint);
+        }
+      } else {
+        // Nothing was named. Prefer a standalone Z-Image build, because it
+        // is the default the app ships with, and fall back to the first full
+        // checkpoint when there is no Z-Image build installed.
+        useZImage = Boolean(zImageBuild);
+        if (!useZImage) {
+          opts.checkpoint = requireImageCheckpoint(inventory.checkpoints[0]);
+        }
+      }
+    }
+
+    let videoOptions = opts as any;
+    if (opts.mode === 'video') {
+      // Pick the video checkpoint and the chain that matches it.
+      const installed = inventory.checkpoints.find((name) => /ltx/i.test(name));
+      const checkpoint = requireVideoCheckpoint(opts.checkpoint ?? installed);
+      const is09 = isLtx09Checkpoint(checkpoint);
+      videoOptions = {
+        ...opts,
+        checkpoint,
+        ...(is09
+          ? {
+              textEncoder: inventory.textEncoders.find((name) => /t5xxl/i.test(name))
+                ?? (opts as any).textEncoder,
+              sampler: 'euler',
+              scheduler: 'simple',
+            }
+          : {}),
+      };
+    }
+
+    // An anchor still can condition the next still and the clip. It has to
+    // live in ComfyUI's input folder before LoadImage can read it.
+    let anchorInput: string | undefined;
+    const sourceImage = (opts as any).sourceImage as string | undefined;
+    if (sourceImage) {
+      anchorInput = await this.uploadInput(sourceImage);
+    }
+
+    const isImg2Img = (opts as any).mode === 'img2img';
     const graph =
       opts.mode === 'video'
-        ? buildLtxvVideoWorkflow(opts as any)
-        : isStandaloneDiffusion
-          ? buildZImageWorkflow(opts as any)
-          : buildTxt2ImgWorkflow(opts as any);
+        ? (isLtx09Checkpoint(videoOptions.checkpoint)
+            ? (anchorInput
+                ? buildLtxImgToVideoWorkflow({ ...videoOptions, sourceImage: anchorInput })
+                : buildLtxVideoWorkflow(videoOptions))
+            : buildLtxvVideoWorkflow(videoOptions))
+        : useZImage
+          ? (isImg2Img
+              ? buildZImageImg2ImgWorkflow({ ...zImageOptions, sourceImage: anchorInput })
+              : buildZImageWorkflow(zImageOptions))
+          : (isImg2Img
+              ? buildImg2ImgWorkflow({ ...(opts as any), sourceImage: anchorInput })
+              : buildTxt2ImgWorkflow(opts as any));
 
     const submit = await fetch(this.url('/prompt'), {
       method: 'POST',

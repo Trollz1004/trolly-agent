@@ -19,6 +19,7 @@ fonts, or brand tokens are reused.
 | **Tools (MCP)** | Configure stdio filesystem, agent, browser, or Playwright servers. Connecting and calling tools requires the 21+ check and an explicit action. |
 | **Providers** | Use local Ollama, OmniRoute-compatible endpoints, OpenCode through OmniRoute, or a Hermes proxy. Pull and delete local Ollama models. |
 | **Artistry** | Generate video or images on local ComfyUI. Clean checks common sexual wording but does not classify every generated image/video. |
+| **Worlds** | Ten preset worlds, each with a lorebook: three stills and one clip of the same woman, plus 2D/3D stage scenery. |
 | **Mind** | Consciousness (the persona), long-term memories, prompt recipes, and content preferences. |
 
 Runtime data remains on this device unless a provider endpoint or MCP server is
@@ -43,6 +44,9 @@ npm start
 | `npm test` | Unit tests (MCP client, ComfyUI graph, brand-leak scanner) |
 | `npm run typecheck` | `tsc` for main/preload, `vue-tsc` for the renderer |
 | `npm run verify:leak` | Brand-leak scanner over the shipped product surface |
+| `node scripts/probe-generate.mjs "prompt" out.png` | Real image generation against the running ComfyUI |
+| `node scripts/probe-video.mjs "prompt" out.mp4 cloud` | Real video generation against the cloud gateway |
+| `node scripts/probe-starters.mjs <worldId> comfyui` | Real lorebook starter set: three stills of one woman |
 | `python scripts/make-icons.py` | Regenerate the app/tray icons (pure stdlib) |
 
 ---
@@ -58,6 +62,8 @@ All of these are **clients** — Trolly Agent never owns the server.
 | OpenCode | OmniRoute by default | Uses the selected OpenCode-backed model exposed by the configured gateway. |
 | Hermes | `http://127.0.0.1:8645/v1` | Local OpenAI-compatible proxy, when available. |
 | ComfyUI | `http://127.0.0.1:8188` | Video / image generation on your GPU. |
+| Uncensored Local Studio | `http://127.0.0.1:8080` | stable-diffusion.cpp image API over a watched models directory. |
+| Maestro | `http://127.0.0.1:7860` | Director backend. Plans and routes the media job. |
 | MCP servers | per-config | Tools the character can call. |
 
 ### ComfyUI and CORS

@@ -1,4 +1,12 @@
-export type HarnessId = 'local' | 'omniroute' | 'opencode' | 'hermes' | 'custom';
+export type HarnessId =
+  | 'local'
+  | 'omniroute'
+  | 'opencode'
+  | 'hermes'
+  | 'minimax'
+  | 'reef'
+  | 'adult-writer'
+  | 'custom';
 export type ProviderAdapter = 'ollama' | 'openai-compatible';
 
 export interface HarnessOption {
@@ -40,6 +48,27 @@ export const HARNESSES: HarnessOption[] = [
     adapter: 'openai-compatible',
   },
   {
+    id: 'minimax',
+    label: 'Minimax uncensored (Ollama)',
+    detail: 'The uncensored Minimax model served by the local Ollama daemon, over the native Ollama API.',
+    endpoint: 'http://127.0.0.1:11434',
+    adapter: 'ollama',
+  },
+  {
+    id: 'reef',
+    label: 'Reef (Ollama)',
+    detail: 'The reef model. Handles adult content, coding, and local issues over the native Ollama API.',
+    endpoint: 'http://127.0.0.1:11434',
+    adapter: 'ollama',
+  },
+  {
+    id: 'adult-writer',
+    label: 'Adult writer (Ollama)',
+    detail: 'The adult screenwriting model. Carries its own writer system prompt.',
+    endpoint: 'http://127.0.0.1:11434',
+    adapter: 'ollama',
+  },
+  {
     id: 'custom',
     label: 'Custom OpenAI-compatible',
     detail: 'A URL only. Keep provider credentials in the configured service.',
@@ -48,8 +77,37 @@ export const HARNESSES: HarnessOption[] = [
   },
 ];
 
+/** The model the app chats with by default. */
+export const DEFAULT_CHAT_MODEL = 'dolphin3';
+
+/** The uncensored Minimax model, served locally by Ollama. */
+export const UNCENSORED_MINIMAX_MODEL = 'huaquoctoan123/minimax-m3.1-uncensored';
+
+/** The reef model, served locally by Ollama. */
+export const REEF_MODEL = 'rickypantis83/reef';
+
+/** The adult screenwriting model, served locally by Ollama. */
+export const ADULT_WRITER_MODEL = 'jimscard/new-adult-writer';
+
 export function harnessById(id: string): HarnessOption {
   return HARNESSES.find((item) => item.id === id) ?? HARNESSES[0];
+}
+
+/**
+ * The model this harness should use when the caller did not name one.
+ * The Minimax harness always resolves to the uncensored model.
+ */
+export function defaultModelFor(harness: HarnessId, available: string[] = []): string {
+  if (harness === 'minimax') return UNCENSORED_MINIMAX_MODEL;
+  if (harness === 'reef') return REEF_MODEL;
+  if (harness === 'adult-writer') return ADULT_WRITER_MODEL;
+  if (harness === 'local') {
+    const uncensored = available.find((name) => /minimax/i.test(name));
+    if (uncensored) return uncensored;
+    const dolphin = available.find((name) => /dolphin/i.test(name));
+    if (dolphin) return dolphin;
+  }
+  return available[0] ?? DEFAULT_CHAT_MODEL;
 }
 
 export function customEndpointOrEmpty(value: string): string {

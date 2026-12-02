@@ -1,4 +1,12 @@
-import { customEndpointOrEmpty, harnessById, type HarnessId } from '../../src/lib/harness.ts';
+import {
+  customEndpointOrEmpty,
+  defaultModelFor,
+  harnessById,
+  ADULT_WRITER_MODEL,
+  REEF_MODEL,
+  UNCENSORED_MINIMAX_MODEL,
+  type HarnessId,
+} from '../../src/lib/harness.ts';
 import { OllamaClient, type ChatMessage, type OllamaModel } from './ollama.ts';
 
 export interface ProviderInput {
@@ -36,7 +44,7 @@ export class ProviderClient {
     const adapter = harnessById(input.provider).adapter;
     if (adapter === 'ollama') {
       return this.ollama.chat({
-        model: input.model,
+        model: this.resolveModel(input),
         messages: input.messages,
         temperature: input.temperature,
         maxTokens: input.maxTokens,
@@ -70,6 +78,17 @@ export class ProviderClient {
         .map((part: any) => part.text).join('');
     }
     throw new Error('Provider response did not contain text.');
+  }
+
+  /**
+   * The Minimax harness always means the uncensored model. Other harnesses
+   * use whatever the caller named.
+   */
+  private resolveModel(input: ProviderChatInput): string {
+    if (input.provider === 'minimax') return UNCENSORED_MINIMAX_MODEL;
+    if (input.provider === 'reef') return REEF_MODEL;
+    if (input.provider === 'adult-writer') return ADULT_WRITER_MODEL;
+    return input.model || defaultModelFor(input.provider);
   }
 
   private endpoint(input: ProviderInput): string {

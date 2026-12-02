@@ -10,6 +10,9 @@ contextBridge.exposeInMainWorld('trolly', {
     pull: (name) => ipcRenderer.invoke('trolly:ollama:pull', name),
     delete: (name) => ipcRenderer.invoke('trolly:ollama:delete', name),
   },
+  agent: {
+    chat: (payload) => ipcRenderer.invoke('trolly:agent:chat', payload),
+  },
   provider: {
     models: (input) => ipcRenderer.invoke('trolly:provider:models', input),
     chat: (input) => ipcRenderer.invoke('trolly:provider:chat', input),
@@ -77,6 +80,14 @@ contextBridge.exposeInMainWorld('trolly', {
     saveScene: (payload) => ipcRenderer.invoke('trolly:studio:scene:save', payload),
     uploadAsset: (payload) => ipcRenderer.invoke('trolly:studio:asset:upload', payload),
     readAsset: (filePath) => ipcRenderer.invoke('trolly:studio:asset:read', filePath),
+  },
+  media: {
+    backends: () => ipcRenderer.invoke('trolly:media:backends'),
+  },
+  worlds: {
+    list: () => ipcRenderer.invoke('trolly:worlds:list'),
+    scenery: (worldId, variant) => ipcRenderer.invoke('trolly:worlds:scenery', worldId, variant),
+    generateStarters: (payload) => ipcRenderer.invoke('trolly:worlds:generate-starters', payload),
   },
   hermes: {
     status: () => ipcRenderer.invoke('trolly:hermes:status'),

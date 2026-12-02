@@ -2,6 +2,7 @@
 import type { NewActor, NewGarment, NewScene, StudioDoc } from './lib/studio-types.js';
 import type { AgentProfile } from './lib/agency-roster.js';
 import type { HarnessId } from './lib/harness.js';
+export type { WorldAsset, WorldDoc } from './lib/worlds.js';
 
 export interface McpTool {
   name: string;
@@ -110,6 +111,14 @@ export interface TrollyBridge {
         images?: string[];
       }[];
       purpose?: 'audio-transcription';
+      temperature?: number;
+      maxTokens?: number;
+    }): Promise<string>;
+  };
+  agent: {
+    chat(input: {
+      model: string;
+      messages: { role: 'system' | 'user' | 'assistant'; content: string; images?: string[] }[];
       temperature?: number;
       maxTokens?: number;
     }): Promise<string>;
@@ -238,6 +247,20 @@ export interface TrollyBridge {
     saveScene(payload: NewScene): Promise<StudioDoc['scenes'][number]>;
     uploadAsset(payload: { name: string; dataBase64: string; kind: 'image' | 'model' }): Promise<{ path: string; url: string; name: string }>;
     readAsset(filePath: string): Promise<{ name: string; dataBase64: string }>;
+  };
+  media: {
+    backends(): Promise<{
+      id: 'comfyui' | 'studio' | 'maestro';
+      online: boolean;
+      detail: string;
+      models: string[];
+      error?: string;
+    }[]>;
+  };
+  worlds: {
+    list(): Promise<WorldDoc[]>;
+    scenery(worldId: string, variant: number): Promise<WorldDoc>;
+    generateStarters(payload: { worldId: string; lorebookId: string; backend?: string }): Promise<{ lorebookId: string; assets: WorldAsset[]; plan?: string[] }>;
   };
   hermes: {
     status(): Promise<{ online: boolean; model?: string; error?: string }>;

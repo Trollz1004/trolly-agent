@@ -8,12 +8,13 @@ import ArtistryView from './views/ArtistryView.vue';
 import MindView from './views/MindView.vue';
 import StudioView from './views/StudioView.vue';
 import WorkspaceView from './views/WorkspaceView.vue';
+import WorldsView from './views/WorldsView.vue';
 import FloatingPets from './components/FloatingPets.vue';
 import VaultPanel from './components/VaultPanel.vue';
 import { appMode, applyModeState, loadMode, setAdultMode } from './lib/mode';
 import { HARNESSES, customEndpointOrEmpty, harnessById, type HarnessId } from './lib/harness';
 
-type ViewId = 'stage' | 'workspace' | 'mcp' | 'providers' | 'artistry' | 'studio' | 'mind';
+type ViewId = 'stage' | 'worlds' | 'workspace' | 'mcp' | 'providers' | 'artistry' | 'studio' | 'mind';
 
 const view = ref<ViewId>('stage');
 const vaultOpen = ref(false);
@@ -26,6 +27,7 @@ const providerEndpoint = ref(
 
 const NAV: { id: ViewId; label: string }[] = [
   { id: 'stage', label: 'Stage' },
+  { id: 'worlds', label: 'Worlds' },
   { id: 'workspace', label: 'Workspace' },
   { id: 'mcp', label: 'Tools (MCP)' },
   { id: 'providers', label: 'Providers' },
@@ -232,6 +234,7 @@ onMounted(async () => {
         <strong>Clean</strong>
         <span>Hides existing previews and blocks common sexual wording in chat and standard generation. ComfyUI media is not automatically classified; inspect local renders before use.</span>
       </section>
+      <WorldsView v-show="view === 'worlds'" />
       <StageView v-show="view === 'stage'" :provider="harness" :provider-endpoint="providerEndpoint" @navigate="view = $event" />
       <WorkspaceView v-show="view === 'workspace'" @resume="resumeWorkspaceTask" />
       <McpView v-show="view === 'mcp'" />

@@ -11,7 +11,10 @@ const busy = ref<string | null>(null);
 const log = ref<string[]>([]);
 const error = ref('');
 const configurationError = ref('');
-const template = ref<'filesystem' | 'agent' | 'browser' | 'playwright' | 'comfy'>('filesystem');
+const template = ref<
+  'filesystem' | 'agent' | 'browser' | 'playwright' | 'comfy'
+  | 'graphify' | 'memory' | 'rea' | 'kg'
+>('filesystem');
 const serverName = ref('Filesystem');
 const command = ref('npx');
 const argsText = ref('--yes\n@modelcontextprotocol/server-filesystem');
@@ -25,6 +28,10 @@ function applyTemplate() {
     browser: { name: 'Browser', command: 'npx', args: '--yes\n@modelcontextprotocol/server-puppeteer' },
     playwright: { name: 'Playwright', command: 'npx', args: '--yes\n@playwright/mcp@latest' },
     comfy: { name: COMFY_MCP_SERVER.name, command: COMFY_MCP_SERVER.command, args: COMFY_MCP_SERVER.args.join('\n') },
+    graphify: { name: 'Graphify', command: 'graphify-mcp', args: '' },
+    memory: { name: 'Memory', command: 'npx', args: '--yes\n@modelcontextprotocol/server-memory' },
+    rea: { name: 'REA (reverse engineer)', command: 'npx', args: '-y\nrea-agents@7.0.0\nmcp' },
+    kg: { name: 'Knowledge graph memory', command: 'npx', args: '-y\nmcp-knowledge-graph' },
   };
   const preset = presets[template.value];
   serverName.value = preset.name;
@@ -129,7 +136,7 @@ onMounted(refresh);
     <div class="panel">
       <h2>Tool servers</h2>
       <p class="hint">
-        Configure filesystem, agent, browser, Playwright, or ComfyUI MCP here. ComfyUI MCP is the tool surface for {{ COMFY_MCP_MODEL }} only. New servers stay disconnected until you choose Connect.
+        Configure filesystem, agent, browser, Playwright, ComfyUI, Graphify, Memory, REA, or knowledge-graph MCP here. ComfyUI MCP is the tool surface for {{ COMFY_MCP_MODEL }} only. New servers stay disconnected until you choose Connect.
         A 21+ age check is required to connect or run tools. Servers run with your account's OS permissions; Trolly does not sandbox their commands.
       </p>
       <p class="clean-status" role="status">
@@ -150,6 +157,10 @@ onMounted(refresh);
               <option value="agent">Agent tools (custom)</option>
               <option value="browser">Browser</option>
               <option value="playwright">Playwright</option>
+              <option value="graphify">Graphify (knowledge graph)</option>
+              <option value="memory">Memory</option>
+              <option value="rea">REA (reverse engineer)</option>
+              <option value="kg">Knowledge graph memory</option>
               <option value="comfy">ComfyUI MCP</option>
             </select>
           </label>

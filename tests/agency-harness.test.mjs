@@ -2,7 +2,15 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { agencyDivisions, fallbackSpecialist } from '../src/lib/agency-roster.ts';
-import { customEndpointOrEmpty, harnessById, HARNESSES } from '../src/lib/harness.ts';
+import {
+  customEndpointOrEmpty,
+  defaultModelFor,
+  harnessById,
+  HARNESSES,
+  REEF_MODEL,
+  ADULT_WRITER_MODEL,
+  UNCENSORED_MINIMAX_MODEL,
+} from '../src/lib/harness.ts';
 import { pandaAgencyRequest } from '../src/lib/panda-route.ts';
 
 test('agency routing drops healthcare and stays local', () => {
@@ -15,10 +23,34 @@ test('agency routing drops healthcare and stays local', () => {
 });
 
 test('harness choices keep keys out of the app', () => {
-  assert.deepEqual(HARNESSES.map((item) => item.id), ['local', 'omniroute', 'opencode', 'hermes', 'custom']);
+  assert.deepEqual(HARNESSES.map((item) => item.id), ['local', 'omniroute', 'opencode', 'hermes', 'minimax', 'reef', 'adult-writer', 'custom']);
   assert.equal(harnessById('hermes').endpoint, 'http://127.0.0.1:8645/v1');
   assert.equal(harnessById('omniroute').endpoint, 'http://127.0.0.1:20128/v1');
   assert.equal(customEndpointOrEmpty('http://127.0.0.1:9119/'), 'http://127.0.0.1:9119');
   assert.equal(customEndpointOrEmpty('https://api.example.test/v1?api_key=secret'), '');
   assert.equal(customEndpointOrEmpty('https://user:pass@example.test/v1'), '');
+});
+
+test('the minimax harness uses the native Ollama API and the uncensored model', () => {
+  const minimax = harnessById('minimax');
+  assert.equal(minimax.adapter, 'ollama');
+  assert.equal(minimax.endpoint, 'http://127.0.0.1:11434');
+  assert.ok(!minimax.endpoint.endsWith('/v1'), 'the Ollama harness must not use an OpenAI-style path');
+  assert.equal(defaultModelFor('minimax'), UNCENSORED_MINIMAX_MODEL);
+  assert.equal(UNCENSORED_MINIMAX_MODEL, 'huaquoctoan123/minimax-m3.1-uncensored');
+});
+
+test('the local harness prefers the uncensored model when it is installed', () => {
+  const available = ['robit/ornith-1.5-obliterated:9b', 'huaquoctoan123/minimax-m3.1-uncensored:latest'];
+  assert.equal(defaultModelFor('local', available), 'huaquoctoan123/minimax-m3.1-uncensored:latest');
+});
+
+test('the reef and adult-writer harnesses use the native Ollama API', () => {
+  for (const id of ['minimax', 'reef', 'adult-writer']) {
+    const harness = harnessById(id);
+    assert.equal(harness.adapter, 'ollama');
+    assert.ok(!harness.endpoint.endsWith('/v1'));
+  }
+  assert.equal(defaultModelFor('reef'), REEF_MODEL);
+  assert.equal(defaultModelFor('adult-writer'), ADULT_WRITER_MODEL);
 });

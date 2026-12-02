@@ -3,7 +3,7 @@ import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 
-import type { NewActor, NewGarment, NewScene, StudioActor, StudioDoc, StudioGarment, StudioScene } from '../../src/lib/studio-types.js';
+import type { NewActor, NewGarment, NewScene, StudioActor, StudioDoc, StudioGarment, StudioScene } from '../../src/lib/studio-types.ts';
 import { WARDROBE_CATALOG } from '../../src/lib/wardrobe-catalog.ts';
 
 const CATEGORIES = new Set(['hat', 'top', 'dress', 'bikini', 'underwear', 'shoes']);

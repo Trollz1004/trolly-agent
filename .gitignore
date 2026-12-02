@@ -1,5 +1,7 @@
 node_modules/
 data/
+.env
+.env.*
 dist/
 graphify-out/
 .tmp/
@@ -7,3 +9,7 @@ rea/
 *.log
 scripts/__pycache__/
 research_notes/
+
+# Pasted prompt scratch, not source.
+*intimate scene of a wom.txt
+*.prompt-scratch.txt

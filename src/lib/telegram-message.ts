@@ -1,4 +1,4 @@
-import { assertAdultContent21Plus, assertCleanPrompt } from './content-policy';
+import { assertAdultContent21Plus, assertCleanPrompt } from './content-policy.ts';
 
 export interface TelegramText {
   text: string;
