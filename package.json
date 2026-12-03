@@ -15,6 +15,8 @@
     "build": "npm run build:assets && npm run build:electron && npm run build:renderer",
     "typecheck": "tsc -p tsconfig.electron.json --noEmit && vue-tsc -p tsconfig.json --noEmit",
     "test": "node --test tests/",
+    "skills:sync": "node scripts/sync-skills.mjs",
+    "prepare": "node scripts/sync-skills.mjs",
     "test:avatar": "npm run build && node scripts/smoke-avatar.mjs",
     "verify:safe-mode": "node scripts/verify-safe-mode.mjs",
     "verify:clean-generation": "node scripts/verify-clean-generation.mjs",

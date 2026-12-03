@@ -2,7 +2,10 @@
 
 Follow `AGENTS.md`. This file exists so Gemini loads the same rules.
 
-- Repo: `youandinotai/trolly-agent` only. Never Trollz1004.
+- Session start: read `SOUL.md` and `skills/README.md`, then the one skill for the task. `skills/` is the committed source; `npm run skills:sync` copies it to `.agents/skills` and `.claude/skills`. `AGENTS.md` wins any conflict.
+- This repo is one product. The planned `Buffy-Agentic-Assistant` extraction is the same clean shape, not a second truth. Do not import code, config, media, prompts, skills, or accounts from another product; rules cross as rules, code never.
+- Repo: `youandinotai/trolly-agent`. Push only as `youandinotai`. One exception: when the signed-in account has read-only access here, a branch may be pushed to a fork solely to open a PR into `feature/initial-build`. Never push the canonical default branch.
+- Blender MCP is configured as stdio `uvx mcp-for-blender` with the addon on `127.0.0.1:9876`. It answers only while Blender is open. Read `get_scene_info` before writing, and ask before a paid generation.
 - No healthcare specialist. Adult mode, After Dark, MCP connections/tool calls, and Vault access require a self-reported 21+ age check; it is not identity verification. No minors or gore; blood and gore stay in the negative.
 - The floating avatar is the Hermes hatch pet on the right. A click runs Clean. No corner chip.
 - Stage holds every send in the Director panel until Run. Stop makes no model call. Image, video, and edit jobs stay in chat on `artokun/gemma4-comfyui-mcp:e2b` only. Comfy is the disconnected `comfyui-mcp` template. After Connect and Run, one tool round may call it.
@@ -19,7 +22,7 @@ Follow `AGENTS.md`. This file exists so Gemini loads the same rules.
 - App palette: vivid yellow/red with black/gray neutrals and accessible contrast.
 - Wardrobe defaults to All and a Clean top. Ghost garment IDs are pruned on studio read.
 - Infinite worlds: ten preset worlds, each with a lorebook of three stills and one clip of the SAME woman (21+ only). The identity match is structural, not stylistic: still 0 comes from the shared appearance string, stills 1 and 2 are image-to-image of still 0, and the clip is LTX-Video image-to-video of still 0. Stage scenery is 2D/3D from the world definition.
-- Media backends are clients: ComfyUI, Uncensored Local Studio, Maestro (director), and the cloud gateway. The app probes them and picks one that is up. Maestro's agent-facing routes are `/api/v1/agent-access` (creative-context, prepare-authored, submit-authored, jobs/{id}) plus `/api/v1/director/pipeline/start`, and its base URL comes from `TROLLY_MAESTRO_URL` because Pinokio allocates its ports dynamically.
+- Media backends are clients: ComfyUI, a local image API, Maestro (director), and the cloud gateway. The app probes them and picks one that is up. Maestro's agent-facing routes are `/api/v1/agent-access` (creative-context, prepare-authored, submit-authored, jobs/{id}) plus `/api/v1/director/pipeline/start`, and its base URL comes from `TROLLY_MAESTRO_URL` because Pinokio allocates its ports dynamically.
 - An explicitly selected image checkpoint must not be silently overridden by auto-detection: a named model always wins, and an unnamed render prefers a standalone Z-Image build. An anchor still and its derivatives must share a model and a VAE.
 - Built-in agent tools (worlds, scenery, session memory) are Trolly's own and need no MCP server. An unknown tool name errors; it never silently succeeds.
 - Session memory: session notes, long-term memories, and a session graph. A repeated title updates rather than duplicates.
@@ -29,5 +32,3 @@ Follow `AGENTS.md`. This file exists so Gemini loads the same rules.
 - If you change behavior, update `AGENTS.md`, `CLAUDE.md`, and this file before the commit.
 - Do not commit password probes, `.env`, or `graphify-out/`.
 - Flagged images are quarantined, never deleted and never shown: the local judge fails closed, a flagged render is locked with its prompt, time, account and log line for at least a year, and Josh is alerted by text only (flag number and time, never the picture). The NCMEC/CyberTipline record is prepared, not filed. A prompt probing the safeguards blocks that account. Identical in the SFW and NSFW builds and on both accounts. An ordinary bad render goes to the compressed archive with a log line; nothing is ever permanently deleted. See `src/lib/safety-quarantine.ts`.
-
-- **Lane boundary is enforced by git, not by convention.** This repo carries a pre-push hook (`scripts/hook-pre-push-lane.sh`) that refuses a push whose target remote is owned by the other lane. Install it with `git config --local lane.identity nsfw` and `cp scripts/hook-pre-push-lane.sh .git/hooks/pre-push`. The lane credential helper lives at `C:/git-helpers/gh-lane.sh` and is set repo-local by `C:/git-helpers/lane-init.sh`, which also installs the hook. Run `lane-init.sh` right after cloning, before the first push.

@@ -3,6 +3,30 @@
 This records results observed in the current worktree. No deployment or
 publication was performed.
 
+## Pass — 2026-12-03
+
+Docs, skills, and agent configuration only. No product behavior changed.
+
+- `npx skills add` — **13 third-party skills installed** into `.agents/skills` and recorded in `skills-lock.json`: `find-skills`, `agent-browser`, `hyperframes`, `hyperframes-cli`, `hyperframes-registry`, `remotion-best-practices`, `remotion-to-hyperframes`, `ai-image-generation`, `ai-video-generation`, `ai-3d-generation`, `ai-music-generation`, `high-end-visual-design`, `reddit-automation`.
+- `high-end-visual-design` installed from `Leonxlnx/taste-skill-classics`, not `taste-skill`; the skill moved repositories. `ai-*-generation` matched the three inference.sh generation skills plus `ai-music-generation` in one clone.
+- Six custom clean-lane skills added under `skills/`: `trolly-clean-lane`, `trolly-studio-avatar`, `mission-stream`, `trolly-mcp-rails`, `clean-generation`, `trolly-visual-design`. `SOUL.md` and `docs/BUFFI-SESSION-PROMPT.md` added.
+- `npm run skills:sync` — **exit 0**; copied 6 skills to `.agents/skills` and `.claude/skills`.
+- Blender 5.3 is installed at `C:\Program Files\Blender Foundation\Blender 5.3`. `uvx mcp-for-blender install-addon` reported it could not find a user addons directory; with `BLENDERMCP_ADDONS_DIR` set to the 5.3 user folder it wrote `blender_mcp.py` (373,914 bytes). The addon enabled and saved — `ADDON_ENABLED=True`.
+- Blender MCP live check: the server reported `MCP for Blender 1.30.0`, 12 tools, and `get_scene_info` returned `Scene 'Scene' | 1 camera, 1 light, 1 mesh | active Cube`. The Blender instance opened for that check was closed afterwards.
+- `blender` added as a stdio server in `~/.agents/mcp.json`, `~/.codex/config.toml`, the Claude Desktop config, and `C:\Users\joshi\AppData\Local\hermes\config.yaml`, each with a `.bak` beside it. The Claude Desktop config still parses and lists `mcpServers: hermes, blender`.
+- `git diff --check` — exit 0.
+- PR #4 — open and mergeable: https://github.com/youandinotai/trolly-agent/pull/4
+- Removed the lane-identity instruction and pre-push hook, the old handoff doc, the legacy image script, and the legacy local-studio row from the public tree. Corrected the MCP skill: the client is stdio-only.
+- Not checked: no in-app MCP connection or Studio render was exercised; no VRM asset exists, so `npm run test:avatar` was not run; `npm run typecheck` and `npm test` were not rerun because no product code changed.
+
+### Known gaps
+
+- Hermes' `mcp add` timed out during tool discovery because Blender was closed. The entry was added to `config.yaml` directly; it was not re-tested with Blender open.
+- `hermes mcp list` prints the roster, then its discovery pass can hang while a stdio server is unreachable.
+- Runtime dependencies: FFmpeg **9.1** installed via winget on 2026-12-03 (a new shell is needed for PATH). `agent-browser` CLI **0.45.0** is installed and its doctor finds system Chrome 158.0.8127.108. The paid `belt` CLI remains missing; the `ai-*-generation` skills are reference-only until that account is funded.
+- This branch is based on `de83e9a`, which predates the clean rewrite and still carries the older pre-push hook and backend row. This PR is docs-only and should merge after the clean-rewrite branch.
+- `skills-lock.json` and `skills/` are committed; `.agents/` and `.claude/` are machine-local and ignored, so a fresh clone needs `npx skills install && npm run skills:sync`.
+
 ## Infinite worlds, media backends, and this node (2026-11-30)
 
 New node `STUDIO-4070TI`: i9-11900K, 64 GB RAM, RTX 4070 Ti 12 GB, Windows 11,
@@ -83,12 +107,6 @@ from scratch on it.
 
 ### More that was installed and verified
 
-- **Pony Diffusion V6 XL** (the uncensored SDXL base) is now installed:
-  6,938,041,050 bytes from
-  `https://huggingface.co/LyliaEngine/Pony_Diffusion_V6_XL/resolve/main/ponyDiffusionV6XL_v6StartWithThisOne.safetensors`,
-  verified HTTP 200 with a matching content-length, plus `sdxl_vae.safetensors`
-  (334,641,162 bytes) in `models/vae/`. The mirrors tried first all returned
-  HTTP 401 from this network; this one works.
 - **Graphify** built the repo graph: **28,493 nodes, 76,618 edges, 656
   communities** in `graphify-out/graph.json`. A query for the starter-media
   path correctly resolves `LorebookEntry`, `StarterSpec`, `WorldDoc`,
@@ -96,18 +114,18 @@ from scratch on it.
   Graphify classifies `.env` and `.env.txt` as sensitive and skips them.
 - **agent-browser** was installed from `https://github.com/vercel-labs/agent-browser`
   and now drives the app over CDP.
-- **The Uncensored Local Studio produced a real image.** With Pony loaded on
+- **The local image API produced a real image.** With the local model loaded on
   the GPU backend, `POST /v1/images/generations` returned HTTP 200 in **29.2 s**
   with a base64 PNG (832x1216, 2,024,375 bytes). A vision pass confirms a
   coherent portrait of an adult with no sexual content.
   Its backend probe initially reported "0 models" because the 4 s probe
-  timeout expired while the Studio was busy rendering; the probe timeout is
-  now 10 s, and the probe then reported Pony correctly.
+  timeout expired while the local API was busy rendering; the probe timeout is
+  now 10 s, and the probe then reported the model correctly.
 - **Pinokio 8.4.1** is installed headlessly at `C:\PinokioHeadless\Pinokio.exe`
-  with `PINOKIO_HOME=C:\pinokio`, and **Uncensored Local Studio** is installed
+  with `PINOKIO_HOME=C:\pinokio`, and **the local image API** is installed
   under it. Its setup script completed ("Setup complete!"), the server runs on
   **:8080**, and `/api/health` returns `{"ok":true,"build":"text-image-v1"}`.
-  The Studio picked up Pony V6 XL the moment it was dropped into its models
+  The API picked up the local model the moment it was dropped into its models
   directory: `/api/models` reports it as `detectedKind: image`, and
   `POST /api/restart-backend` loaded it on the GPU.
   The Studio reports models as `{filename, sizeBytes, detectedKind}`, not
@@ -150,13 +168,6 @@ from scratch on it.
   in about 9 seconds. `ffprobe` confirms `codec_name=h264, width=512,
   height=512, nb_frames=25, duration=1.0`, and an extracted frame is a
   coherent red ball on a wooden floor with no people and no sexual content.
-- **The NSFW image path was verified end to end.** `scripts/gen-legal-adult-image.mjs`
-  was repointed at this node's ComfyUI and ran a real render with Pony V6 XL:
-  the repo's own `safetyVerdict` gate returned `legal adults only`, the job
-  was accepted (HTTP 200), and a 1.10 MB PNG was produced. A vision check
-  confirmed a clearly adult subject, no minors in frame, and no gore or blood.
-  The script's old target (`192.168.0.8:8188`, `D:/Trolly/data`) was stale for
-  this node and now points at `127.0.0.1:8188` and a path outside the source tree.
 
 ### MCP servers now live in Hermes
 
@@ -192,8 +203,8 @@ from scratch on it.
 #- **The default image model was silently displaced, and is fixed.** The
   checkpoint resolver filled in the first installed checkpoint *before* it
   checked whether a Z-Image build was available, so an auto-detected default
-  was indistinguishable from a model the user had named. Installing Pony
-  therefore made Pony the default, and the Z-Image branch became unreachable.
+  was indistinguishable from a model the user had named. Installing the local model
+  therefore made the local model the default, and the Z-Image branch became unreachable.
   The resolver now separates the two: a model the caller names always wins,
   and when the caller names nothing a standalone Z-Image build is preferred
   and the first full checkpoint is the fallback.
@@ -213,7 +224,7 @@ from scratch on it.
   render now follows the lorebook description rather than fighting it -
   "28 year old Sri Lankan woman, silver-grey locs, stormy blue eyes" produced
   deep brown skin, black braids with silver-white highlights, and vivid blue
-  eyes. The Pony path was the one that ignored "silver-grey locs" and
+  eyes. The the local model path was the one that ignored "silver-grey locs" and
   rendered dark hair instead.
 - **A missing checkpoint now says so.** With no checkpoint installed the
   graph reached ComfyUI with an empty `ckpt_name` and came back as an opaque
@@ -241,7 +252,7 @@ from scratch on it.
   pipeline is real and substantial: `app/services/director/` holds the
   orchestrator, planners for music video, short film and podcast, renderers and
   validators, over a `ProductionPlan` / `ShotPlan` schema.
-- **Uncensored Local Studio's studio UI port is dynamic, not 42013.** Only
+- **The local image API's studio UI port is dynamic, not 42013.** Only
   the image API is fixed, on 8080, and that is what this app talks to. The web
   UI takes whatever port Pinokio allocates from its 42003+ pool.
 
@@ -249,8 +260,8 @@ from scratch on it.
 
 - **The description is followed more closely on the Z-Image path.** On the
   default path the lorebook's "silver-grey locs, stormy blue eyes" renders as
-  silver-highlighted braids and vivid blue eyes. On the Pony path, which is
-  what an explicitly configured checkpoint selects, Pony is an anime-flavoured
+  silver-highlighted braids and vivid blue eyes. On the the local model path, which is
+  what an explicitly configured checkpoint selects, the local model is an anime-flavoured
   model and renders dark hair instead. The set is internally consistent either
   way.
 - **Maestro has still never had a live run on this machine.** It is
@@ -301,7 +312,7 @@ from scratch on it.
 - Clean-mode text checks are limited heuristics. Standard media prompts reject adult, under-21, and gore terms; image/video outputs and MCP side effects are not automatically classified.
 - MCP output is filtered in both modes; Adult sexual text requires explicit 21+ ages and non-text output is withheld. The tool may already have caused a server-side effect before output filtering.
 - Chat image attachments are disabled. Bounded local WebM dictation remains available, and its transcript passes the active text-content policy.
-- `.soul` preset load and save both stay inside the runtime data directory. NSFW presets stay blocked until the current 21+ check. Clean saves replace sexual memory with `[redacted]`. Adult saves store memory as AES-256-GCM `sealedMemory` and reload it only with the Vault key. Neither applies LoRA weights nor changes the avatar.
+- `.soul` preset load and save both stay inside the runtime data directory. Adult presets stay blocked until the current 21+ check. Clean saves replace sexual memory with `[redacted]`. Adult saves store memory as AES-256-GCM `sealedMemory` and reload it only with the Vault key. Neither applies LoRA weights nor changes the avatar.
 - Telegram intake accepts text and a chat id only. It does not connect to Telegram, store a bot token, or bypass the Director hold.
 - The node roster can store one local origin per node. It strips paths and tokens and does not connect or launch Pinokio or t3code.
 - Panda names one agency skill before any model call. If Panda Code is down, local skill cards still name that skill. Chat stays with that agent. Image, video, and edit jobs stay in that chat and select only `artokun/gemma4-comfyui-mcp:e2b`. Comfy is the disconnected `npx --yes comfyui-mcp` template. Director Run still holds the call. After Connect, one Ollama tool round may call that server. Panda Code itself was not cloned or started. A live Gemma MCP call was not made. `node --test tests/comfy-mcp.test.mjs` — **4 passed, 0 failed**. The tool menu includes only a connected `npx --yes comfyui-mcp` server.

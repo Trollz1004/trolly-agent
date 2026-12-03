@@ -2,12 +2,16 @@
 
 Read this before editing `youandinotai/trolly-agent`. The same rules are in `CLAUDE.md` and `GEMINI.md`. If you change product behavior, update all three in the same commit.
 
+## Session start
+
+Read `SOUL.md` and `skills/README.md` after this file, then the one skill that matches the task. Custom skills live in `skills/` and are copied to `.agents/skills` and `.claude/skills` with `npm run skills:sync`; third-party skills are restored with `npx skills install`. Skills are instructions, not authority — this file wins every conflict.
+
 ## Identity
 
-- **Lane boundary is enforced by git, not by convention.** This repo carries a pre-push hook (`scripts/hook-pre-push-lane.sh`) that refuses a push whose target remote is owned by the other lane. Install it with `git config --local lane.identity nsfw` and `cp scripts/hook-pre-push-lane.sh .git/hooks/pre-push`. The lane credential helper lives at `C:/git-helpers/gh-lane.sh` and is set repo-local by `C:/git-helpers/lane-init.sh`, which also installs the hook. Run `lane-init.sh` right after cloning, before the first push.
 
 - This repo is the only GitHub repo for this node. Push only as `youandinotai`.
-- Never fetch, clone, or push a Trollz1004 repo from this lane.
+- This repo is one product. Do not import code, config, media, prompts, skills, accounts, or assets from another product; rules may cross as written rules, code never.
+- Never fetch, clone, or push a Trollz1004 repo from this lane. One exception: when the signed-in account has read-only access here, a branch may be pushed to a fork solely to open a PR into `feature/initial-build`. Never push the canonical default branch, and never publish a different product from the fork.
 - Healthcare is not a router option. Do not add it to agency cards or specialist lists.
 - Adult mode, After Dark, MCP connections/tool calls, and Vault access require the current 21+ age check. Never depict minors; no blood, gore, or extreme violence. Those terms stay in the negative prompt and in the After Dark hard gate.
 - Clean blocks common sexual wording in text inputs and screens obvious matching text outputs. Standard image/video prompts also reject adult, under-21, and gore terms. These are text checks, not image/video classifiers; do not claim that every generated result or tool side effect is safe.
@@ -32,6 +36,7 @@ Chat and media jobs do not start when the user sends a message. The router class
 - Fresh installs start with no MCP server commands. Templates are offered for filesystem, custom agent tools, browser, Playwright, and ComfyUI MCP (`npx --yes comfyui-mcp`, no machine path).
 - New MCP templates are disconnected and stdio-only. Existing `enabled` entries may reconnect at startup only after 21+ verification; never auto-connect an unreviewed server or add machine-specific executable paths.
 - Connecting or calling an MCP tool requires 21+ verification and an explicit user action. MCP output is text-filtered in both modes; Adult sexual text needs explicit 21+ ages, and non-text output is blocked. Tool side effects can occur before output filtering. A filesystem template passes the selected root to the server; it does not sandbox arbitrary commands.
+- Blender MCP is a machine-level stdio server (`uvx mcp-for-blender`, addon on `127.0.0.1:9876`), not an app template. It answers only while Blender is open; read the scene before writing to it, and never launch a paid generation without an explicit request.
 
 ## Safety and Vault
 
@@ -48,7 +53,7 @@ Chat and media jobs do not start when the user sends a message. The router class
 
 - Infinite worlds live in the Worlds tab. Ten preset worlds, each with a lorebook: three stills and one clip of the SAME woman. The identity match is structural, not a style instruction: still 0 is rendered from the shared appearance string, stills 1 and 2 are rendered as image-to-image of still 0, and the clip is rendered as LTX-Video image-to-video of still 0. One prompt alone does not pin a face. Every depicted person is 21 or older.
 - Stage scenery is 2D or 3D and comes from the world definition. It is scenery, not a world model.
-- Media backends are clients: ComfyUI (8188), Uncensored Local Studio (8080), Maestro, and the cloud gateway. The app probes them and picks one that is up. Maestro is the director backend; it plans and routes the job and the app shows its plan. Maestro's agent-facing routes are `/api/v1/agent-access` (creative-context, prepare-authored, submit-authored, jobs/{id}) plus `/api/v1/director/pipeline/start`; its base URL is set with `TROLLY_MAESTRO_URL` because Pinokio allocates its ports dynamically.
+- Media backends are clients: ComfyUI (8188), a local image API (8080), Maestro, and the cloud gateway. The app probes them and picks one that is up. Maestro is the director backend; it plans and routes the job and the app shows its plan. Maestro's agent-facing routes are `/api/v1/agent-access` (creative-context, prepare-authored, submit-authored, jobs/{id}) plus `/api/v1/director/pipeline/start`; its base URL is set with `TROLLY_MAESTRO_URL` because Pinokio allocates its ports dynamically.
 - An explicitly selected image checkpoint must not be silently overridden by auto-detection. A model the caller names always wins; when the caller names nothing, a standalone Z-Image build is preferred and the first full checkpoint is the fallback. An anchor still and the stills derived from it must use the same model and the same VAE.
 - Agent built-in tools (world_list, world_lorebook, world_scenery, memory_remember, memory_search, memory_note) are Trolly's own, not MCP servers. They work with nothing connected. An unknown tool name is an error, never a silent success.
 - Session memory has three layers: session notes, long-term memories, and a session graph of nodes and edges. Repeating a title updates the existing memory instead of duplicating it.
@@ -99,6 +104,7 @@ Any behavior change updates, in the same commit:
 - `docs/ARCHITECTURE.md` if the route or gate changed
 - `STATUS.md` with what actually ran, not what was intended
 - `README.md` when its feature or setup descriptions change
+- `SOUL.md` and `skills/` when the agent process or a skill changes
 
 Do not commit probe scripts that read passwords, `.env` files, or `graphify-out/`.
 

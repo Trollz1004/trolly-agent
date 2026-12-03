@@ -44,6 +44,7 @@ npm start
 | `npm test` | Unit tests (MCP client, ComfyUI graph, brand-leak scanner) |
 | `npm run typecheck` | `tsc` for main/preload, `vue-tsc` for the renderer |
 | `npm run verify:leak` | Brand-leak scanner over the shipped product surface |
+| `npm run skills:sync` | Copy the committed `skills/` into local agent skill directories |
 | `node scripts/probe-generate.mjs "prompt" out.png` | Real image generation against the running ComfyUI |
 | `node scripts/probe-video.mjs "prompt" out.mp4 cloud` | Real video generation against the cloud gateway |
 | `node scripts/probe-starters.mjs <worldId> comfyui` | Real lorebook starter set: three stills of one woman |
@@ -62,7 +63,6 @@ All of these are **clients** — Trolly Agent never owns the server.
 | OpenCode | OmniRoute by default | Uses the selected OpenCode-backed model exposed by the configured gateway. |
 | Hermes | `http://127.0.0.1:8645/v1` | Local OpenAI-compatible proxy, when available. |
 | ComfyUI | `http://127.0.0.1:8188` | Video / image generation on your GPU. |
-| Uncensored Local Studio | `http://127.0.0.1:8080` | stable-diffusion.cpp image API over a watched models directory. |
 | Maestro | `http://127.0.0.1:7860` | Director backend. Plans and routes the media job. |
 | MCP servers | per-config | Tools the character can call. |
 

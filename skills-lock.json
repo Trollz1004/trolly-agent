@@ -1,0 +1,96 @@
+{
+  "skills": {
+    "agent-browser": {
+      "commit": "31c66694b2e36e4c7b191f63dd92d564223c3c60",
+      "computedHash": "a0dfac7503f69bcf529b2660fc79964064c4f179eb65695904ddc45fc0d99d20",
+      "skillPath": "skills/agent-browser/SKILL.md",
+      "source": "vercel-labs/agent-browser",
+      "sourceType": "github"
+    },
+    "ai-3d-generation": {
+      "commit": "13ccb5ea05deaa3ff9c8ba5c78d1e37756cc14b5",
+      "computedHash": "8266b96695d478b0670c2afc161ecae7ae654af99afc89fc490ba11c0fb1659b",
+      "skillPath": "tools/3d/ai-3d-generation/SKILL.md",
+      "source": "101-skills/superpowers",
+      "sourceType": "github"
+    },
+    "ai-image-generation": {
+      "commit": "13ccb5ea05deaa3ff9c8ba5c78d1e37756cc14b5",
+      "computedHash": "2447f8f421d5fe5a5f7af5ebd6b819d349aedbd1cc0a4b776aabdf4a2c3b42d1",
+      "skillPath": "tools/image/ai-image-generation/SKILL.md",
+      "source": "101-skills/superpowers",
+      "sourceType": "github"
+    },
+    "ai-music-generation": {
+      "commit": "13ccb5ea05deaa3ff9c8ba5c78d1e37756cc14b5",
+      "computedHash": "098a570e4ad90b799f19a526cd26fa120d2df081f2117f05650e2332289266e2",
+      "skillPath": "tools/audio/ai-music-generation/SKILL.md",
+      "source": "101-skills/superpowers",
+      "sourceType": "github"
+    },
+    "ai-video-generation": {
+      "commit": "13ccb5ea05deaa3ff9c8ba5c78d1e37756cc14b5",
+      "computedHash": "b56dc538acd6d2714f1413784ac302929a042ea3bab494c050b42405a10c86ac",
+      "skillPath": "tools/video/ai-video-generation/SKILL.md",
+      "source": "101-skills/superpowers",
+      "sourceType": "github"
+    },
+    "find-skills": {
+      "commit": "5c1615eadbde088d8498ae3c36525d27746be006",
+      "computedHash": "7bc223e2aafbdbf6e50ea243ba6ef67fe432bb069ab439fea0390795dac0bf7f",
+      "skillPath": "skills/find-skills/SKILL.md",
+      "source": "vercel-labs/skills",
+      "sourceType": "github"
+    },
+    "high-end-visual-design": {
+      "commit": "5e08c9383dc4ad7fc0df70e1ac8cfa09ec356305",
+      "computedHash": "35d686a6100bce47b3391e57ff69b3c5f77635728fafbd664109fbb6923f41f1",
+      "skillPath": "skills/soft-skill/SKILL.md",
+      "source": "Leonxlnx/taste-skill-classics",
+      "sourceType": "github"
+    },
+    "hyperframes": {
+      "commit": "5f03aa8057281fc0554c806424b8e19ab160d515",
+      "computedHash": "693cff7e8fe44361384767d47b98356daeccb48c81ee78e4c2bf30f37fe99ef5",
+      "skillPath": "skills/hyperframes/SKILL.md",
+      "source": "heygen-com/hyperframes",
+      "sourceType": "github"
+    },
+    "hyperframes-cli": {
+      "commit": "5f03aa8057281fc0554c806424b8e19ab160d515",
+      "computedHash": "89235840de4dd88d3df505f141d4a5b88f519cfda0c872e6022e5d10db8f0f2d",
+      "skillPath": "skills/hyperframes-cli/SKILL.md",
+      "source": "heygen-com/hyperframes",
+      "sourceType": "github"
+    },
+    "hyperframes-registry": {
+      "commit": "5f03aa8057281fc0554c806424b8e19ab160d515",
+      "computedHash": "8d9e1402bb396199a727c7bc7507f4fdfea099d082ef0049e1a259545ce98f1f",
+      "skillPath": "skills/hyperframes-registry/SKILL.md",
+      "source": "heygen-com/hyperframes",
+      "sourceType": "github"
+    },
+    "reddit-automation": {
+      "commit": "90c852bee7aaf90a914b0ac066264a12690ed8ac",
+      "computedHash": "fe648e89e912b54987aa6779db8c3911e94db9c982bcb47f28a323d3babe0004",
+      "skillPath": "reddit-automation/SKILL.md",
+      "source": "flowkit-labs/skills",
+      "sourceType": "github"
+    },
+    "remotion-best-practices": {
+      "commit": "10b5cd071dbddba63e0cf14f651a0dea529eae53",
+      "computedHash": "a3fa3a2e4dec900c3d77face87276c75888da901cf65f4c3ce5581ce7880f521",
+      "skillPath": "skills/remotion-best-practices/SKILL.md",
+      "source": "remotion-dev/skills",
+      "sourceType": "github"
+    },
+    "remotion-to-hyperframes": {
+      "commit": "5f03aa8057281fc0554c806424b8e19ab160d515",
+      "computedHash": "9fe6e78f8a3730a6365cf27127e393b75de28b70f1958595fe423f2b5fd2866e",
+      "skillPath": "skills/remotion-to-hyperframes/SKILL.md",
+      "source": "heygen-com/hyperframes",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}

@@ -11,5 +11,8 @@ scripts/__pycache__/
 research_notes/
 
 # Pasted prompt scratch, not source.
-*intimate scene of a wom.txt
 *.prompt-scratch.txt
+
+# Skill installs are machine-local; skills/ and skills-lock.json are the source of truth
+.agents/
+.claude/
