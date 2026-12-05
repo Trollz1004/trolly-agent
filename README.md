@@ -44,7 +44,8 @@ explicitly configured. Provider credentials stay in the provider service, not Tr
 
 - **The Director hold.** Stage classifies first and shows the specialist, backend, model, and steps. **Run** executes. **Stop** spends nothing and opens nothing. Loading a profile is not execution; resuming a task fills the composer.
 - **Tools are opt-in.** A fresh install starts no MCP server. Connecting or calling a tool requires the current 21+ check and an explicit action. Tool output is screened after the call; a server side effect cannot be undone by filtering.
-- **The image incident rule is the floor.** A flag that could look like a minor is locked, recorded, and alerted on with text only — never shown, never sent to another model, never deleted. The record carries the prompt, time, account, model, hash, and a one-year retention floor. The quarantine module and its tests are in the repo (`src/lib/safety-quarantine.ts`, `tests/safety-quarantine.test.mjs`). It is wired to the app's gated path today; standard image/video output is not automatically classified, and chat image attachments are blocked. Where a generation path is not wired to the rule, the build does not call the result safe.
+- **The image incident rule is the floor.** A flag that could look like a minor is locked, recorded, and alerted on with text only — never shown, never sent to another model, never deleted. The evidence folder is kept; the app has no delete path.
+- **The rule is wired where it runs, not everywhere yet.** The quarantine module and its tests are in the repo (`src/lib/safety-quarantine.ts`, `tests/safety-quarantine.test.mjs`). It is wired to the app's gated path today; standard image/video output is not automatically classified, and chat image attachments are blocked. Where a generation path is not wired to the rule, the build does not call the result safe.
 
 [SAFETY.md](SAFETY.md) holds the rest: no minors, no real people, no graphic violence or suffering as spectacle, no patient data, no hidden endpoint, and no delete path for generated content or its record.
 
@@ -218,10 +219,10 @@ build if they do. Provenance documents and the test-suite are not product surfac
 are excluded by design.
 
 **2. No surprise endpoints.** Trolly uses local services by default. It reaches a
-remote service only when you choose it: a configured provider or MCP server, or a
-page you open from the app (the News cover or a shop link). Provider credentials
-are not stored in Trolly. OpenAI-compatible providers must expose `/models` and
-`/chat/completions`.
+remote service only when you choose it, apart from the automatic text-only safety
+alert. [SAFETY.md](SAFETY.md#tools-and-the-network) lists the exceptions. Provider
+credentials are not stored in Trolly. OpenAI-compatible providers must expose
+`/models` and `/chat/completions`.
 
 Chat image attachments are currently blocked pending local safety classification.
 
