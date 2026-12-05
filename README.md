@@ -1,6 +1,6 @@
 # Trolly Agent
 
-**The clean lane. SFW only. No minors, no real people, no gore.**
+**This page is the clean lane. SFW only. No minors, no real people, no graphic violence.**
 
 A local-first 3D agentic studio and desktop companion: build a character in 3D, dress it, set a scene, and give it tools through a Director preview that runs nothing until you press **Run**.
 
@@ -43,12 +43,10 @@ explicitly configured. Provider credentials stay in the provider service, not Tr
 ## The rules this build keeps
 
 - **The Director hold.** Stage classifies first and shows the specialist, backend, model, and steps. **Run** executes. **Stop** spends nothing and opens nothing. Loading a profile is not execution; resuming a task fills the composer.
-- **The 3D Studio is the only 3D creation surface.** Other surfaces route to it. Studio data lives outside the source tree; a source-tree path is rejected, including through a junction.
 - **Tools are opt-in.** A fresh install starts no MCP server. Connecting or calling a tool requires the current 21+ check and an explicit action. Tool output is screened after the call; a server side effect cannot be undone by filtering.
-- **Fixed limits.** No minors in any form. No real people. No gore or extreme violence. Sensitive operations require the 21+ check; it is self-reported, never stored, and not identity verification.
-- **Local first, no surprise endpoints.** The app talks to a provider or MCP server only when the user configured one. Provider credentials stay in the provider service, not Trolly.
 - **The image incident rule is the floor.** A flag that could look like a minor is locked, recorded, and alerted on with text only — never shown, never sent to another model, never deleted. The record carries the prompt, time, account, model, hash, and a one-year retention floor. The quarantine module and its tests are in the repo (`src/lib/safety-quarantine.ts`, `tests/safety-quarantine.test.mjs`). It is wired to the app's gated path today; standard image/video output is not automatically classified, and chat image attachments are blocked. Where a generation path is not wired to the rule, the build does not call the result safe.
-- **Claims stay smaller than the evidence.** Standard image/video output is not automatically classified today, and chat image attachments are blocked. [SAFETY.md](SAFETY.md) says where the build is ahead of the code.
+
+[SAFETY.md](SAFETY.md) holds the rest: no minors, no real people, no graphic violence or suffering as spectacle, no patient data, no hidden endpoint, and no delete path for generated content or its record.
 
 ---
 
