@@ -13,7 +13,7 @@ I am an electrician, not a developer. I build this the way I was taught to work 
 - **No graphic violence or suffering as spectacle.**
 - **No patient data.** No child's name, face, diagnosis, school, location, appointment, or "anonymised" detail that could re-identify.
 - **No execution without an explicit Run.** No tool connection without an explicit action.
-- **No hidden endpoint.** The app talks to a service only when the user configured it.
+- **No hidden endpoint.** The app reaches a remote service only when you choose it: a configured provider or MCP server, or a page you open from the app (the News cover or a shop link).
 - **No delete path for generated content or its record.**
 
 ## The Director hold
@@ -34,7 +34,7 @@ The 3D Studio is the only 3D creation surface. Other surfaces route to it; they 
 - Fresh installs start no MCP server. Templates are disconnected until the user chooses **Connect**; connecting or calling a tool requires the current 21+ check and an explicit action.
 - MCP transport is stdio today. The filesystem template passes the chosen folder to its server; it does not sandbox the server process or its OS account.
 - MCP output is text-filtered after the call; non-text results are withheld. A server side effect cannot be undone by filtering.
-- The app is local-first. It talks to a provider endpoint or MCP server only when the user configured one. Provider credentials stay in the provider service; Trolly does not store them.
+- The app uses local services by default. It reaches a remote service only when you choose it: a configured provider or MCP server, or a page you open from the app (the News cover or a shop link). Provider credentials stay in the provider service; Trolly does not store them.
 
 ## What is never in this repository
 
