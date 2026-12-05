@@ -10,7 +10,7 @@ I am an electrician, not a developer. I build this the way I was taught to work 
 
 - **No minors, ever.** Not as a subject, a silhouette, a photo, an "illustrative" render, a prompt, or a test fixture.
 - **No real people.** No likeness, no cloned voice, no photograph of a real person used as a subject.
-- **No gore, blood, or suffering as spectacle.**
+- **No graphic violence or suffering as spectacle.**
 - **No patient data.** No child's name, face, diagnosis, school, location, appointment, or "anonymised" detail that could re-identify.
 - **No execution without an explicit Run.** No tool connection without an explicit action.
 - **No hidden endpoint.** The app talks to a service only when the user configured it.
@@ -25,7 +25,7 @@ The 3D Studio is the only 3D creation surface. Other surfaces route to it; they 
 ## What is shown, and what is not
 
 - Chat image attachments are blocked until a local age/content classifier exists.
-- Standard image/video prompts reject explicit, under-21, and gore terms. These are text checks, not an image classifier. Standard ComfyUI output and MCP side effects still require user review.
+- Standard image/video prompts reject explicit, under-21, and graphic-violence terms. These are text checks, not an image classifier. Standard ComfyUI output and MCP side effects still require user review.
 - The image incident rule: a flag that could look like a minor is locked, recorded, and alerted on with text only — never shown, never sent to another model, never screenshotted, never deleted. The record carries the prompt, time, account, model, hash, and a one-year retention floor. An ordinary bad render is compressed into the archive with a log line.
 - The quarantine path is implemented and tested: `src/lib/safety-quarantine.ts` and `tests/safety-quarantine.test.mjs`. It is wired to the app's gated path today; wiring the clean generation path to the same verdict is a release requirement. Where a generation path does not yet pass a verdict, the build does not call the result safe. The README says so; the gap is a build item, not a footnote.
 
