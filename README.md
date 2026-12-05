@@ -28,7 +28,7 @@ never in the tree.
 | Surface | What you get |
 |---|---|
 | **Stage** | Select a provider, model, and loaded agent profile. Every request waits in the Director preview; Stop makes no call. |
-| **Studio** | The 3D creation surface: load a VRM or GLB actor, fit wardrobe, set hair, smile, and scene, and save the look locally. No model assets are committed. |
+| **Studio** | The only 3D creation surface: load a VRM or GLB actor, fit wardrobe, set hair, smile, and scene, and save the look locally. No model assets are committed. |
 | **Workspace** | Save tasks and notes locally, update their status, and resume them into Stage without auto-running. |
 | **Tools (MCP)** | Configure stdio filesystem, agent, browser, or Playwright servers. Connecting and calling tools requires the 21+ check and an explicit action. |
 | **Providers** | Use local Ollama, OmniRoute-compatible endpoints, OpenCode through OmniRoute, or a Hermes proxy. Pull and delete local Ollama models. |
@@ -217,10 +217,11 @@ product surface (`src/`, `electron/`, `assets/`). `npm run verify:leak` fails th
 build if they do. Provenance documents and the test-suite are not product surface and
 are excluded by design.
 
-**2. No surprise endpoints.** Trolly uses local services by default. External
-network requests occur only when a user-configured provider or MCP server makes
-them; provider credentials are not stored in Trolly. OpenAI-compatible providers
-must expose `/models` and `/chat/completions`.
+**2. No surprise endpoints.** Trolly uses local services by default. It reaches a
+remote service only when you choose it: a configured provider or MCP server, or a
+page you open from the app (the News cover or a shop link). Provider credentials
+are not stored in Trolly. OpenAI-compatible providers must expose `/models` and
+`/chat/completions`.
 
 Chat image attachments are currently blocked pending local safety classification.
 
