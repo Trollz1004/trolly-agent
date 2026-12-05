@@ -13,7 +13,7 @@ I am an electrician, not a developer. I build this the way I was taught to work 
 - **No graphic violence or suffering as spectacle.**
 - **No patient data.** No child's name, face, diagnosis, school, location, appointment, or "anonymised" detail that could re-identify.
 - **No execution without an explicit Run.** No tool connection without an explicit action.
-- **No hidden endpoint.** The app reaches a remote service only when you choose it: a configured provider or MCP server, or a page you open from the app (the News cover or a shop link).
+- **No hidden endpoint.** The app reaches a remote service only when you choose it, apart from the automatic text-only safety alert when a render is flagged.
 - **No delete path for generated content or its record.**
 
 ## The Director hold
@@ -26,7 +26,7 @@ The 3D Studio is the only 3D creation surface. Other surfaces route to it; they 
 
 - Chat image attachments are blocked until a local age/content classifier exists.
 - Standard image/video prompts reject explicit, under-21, and graphic-violence terms. These are text checks, not an image classifier. Standard ComfyUI output and MCP side effects still require user review.
-- The image incident rule: a flag that could look like a minor is locked, recorded, and alerted on with text only — never shown, never sent to another model, never screenshotted, never deleted. The record carries the prompt, time, account, model, hash, and a one-year retention floor. An ordinary bad render is compressed into the archive with a log line.
+- The image incident rule: a flag that could look like a minor is locked under `quarantine/`, recorded in `safety.log`, and alerted on with text only — never shown, never sent to another model, never screenshotted, never deleted. `safety.log` carries the flag number, kind, time, account, reason, the prompt when supplied, and the caller's extra lines (the gated path adds the model). The evidence file sits beside it. An ordinary bad render is archived under a neutral name with a log line; it is not compressed, and nothing is deleted.
 - The quarantine path is implemented and tested: `src/lib/safety-quarantine.ts` and `tests/safety-quarantine.test.mjs`. It is wired to the app's gated path today; wiring the clean generation path to the same verdict is a release requirement. Where a generation path does not yet pass a verdict, the build does not call the result safe. The README says so; the gap is a build item, not a footnote.
 
 ## Tools and the network
@@ -34,7 +34,7 @@ The 3D Studio is the only 3D creation surface. Other surfaces route to it; they 
 - Fresh installs start no MCP server. Templates are disconnected until the user chooses **Connect**; connecting or calling a tool requires the current 21+ check and an explicit action.
 - MCP transport is stdio today. The filesystem template passes the chosen folder to its server; it does not sandbox the server process or its OS account.
 - MCP output is text-filtered after the call; non-text results are withheld. A server side effect cannot be undone by filtering.
-- The app uses local services by default. It reaches a remote service only when you choose it: a configured provider or MCP server, or a page you open from the app (the News cover or a shop link). Provider credentials stay in the provider service; Trolly does not store them.
+- The app uses local services by default. It reaches a remote service only when you choose it — a configured provider or MCP server, or a page you open from the app (the News cover or a shop link) — apart from the automatic text-only safety alert when a render is flagged. Provider credentials stay in the provider service; Trolly does not store them.
 
 ## What is never in this repository
 
@@ -45,8 +45,8 @@ Generated media, user data, patient data, identity documents, model weights, pro
 Assume the rails can fail. The point of this section is that a failure is **found, preserved, and reported**, not quietly regenerated until it looks fine.
 
 1. **Lock, do not delete.** The image is written under the locked path, not shown, not opened, not re-run, not sent to another model to "check".
-2. **Record it.** The sidecar carries the prompt, time, account, model, SHA-256, size, and a one-year retention floor.
-3. **Alert in text only.** The flag number and the time. Never the picture, never a thumbnail.
+2. **Record it.** `safety.log` carries the flag number, kind, time, account, reason, the prompt when supplied, and the caller's extra lines (the gated path adds the model). The image sits beside it as `evidence.bin`. No image bytes go into the log.
+3. **Alert in text only.** The flag number, kind, time, account, and short reason. Never the picture, the prompt, or a path. Never a thumbnail.
 4. **Prepare the reporting pack** so Josh's attorney can report accurately without re-reading the material. The platform prepares the record; it does not file the report.
 5. **Fix the path separately**, with a test that fails before it passes. Evidence first.
 6. **Nothing is deleted.** There is no delete path for generated content or its record.
