@@ -1,12 +1,25 @@
 # Trolly Agent
 
-A local-first desktop companion and agent workspace. Choose a provider and profile,
-review each routed task before it runs, manage local Ollama models, and connect only
-the MCP tools you configure.
+**The clean lane. SFW only. No minors, no real people, no gore.**
+
+A local-first 3D agentic studio and desktop companion: build a character in 3D, dress it, set a scene, and give it tools through a Director preview that runs nothing until you press **Run**.
 
 Clean-room reimplementation of the AIRI desktop agent's *feature set* (Moeru AI,
 v0.14.1). Feature-matched and visually distinct — no original code, artwork, copy,
 fonts, or brand tokens are reused.
+
+> I'm an electrician, not a developer. I build this the way I was taught to work on a
+> live panel: prove it is dead, lock it out, and make the failure mode safe. — Josh
+
+**Read [SAFETY.md](SAFETY.md) before running it.** That document is the floor: what this
+build refuses, what protects other people, what protects the models it uses, and where
+the build is ahead of the code. It does not move.
+
+**Public repo, private material.** This repository contains code, tests, and policy. It
+never contains generated media, user data, patient data, identity documents, model
+weights, provider keys, Vault keys, or `.soul` presets — those live outside the source
+tree under the runtime data directory. Public is the accountability; the material is
+never in the tree.
 
 ---
 
@@ -15,14 +28,27 @@ fonts, or brand tokens are reused.
 | Surface | What you get |
 |---|---|
 | **Stage** | Select a provider, model, and loaded agent profile. Every request waits in the Director preview; Stop makes no call. |
+| **Studio** | The 3D creation surface: load a VRM or GLB actor, fit wardrobe, set hair, smile, and scene, and save the look locally. No model assets are committed. |
 | **Workspace** | Save tasks and notes locally, update their status, and resume them into Stage without auto-running. |
 | **Tools (MCP)** | Configure stdio filesystem, agent, browser, or Playwright servers. Connecting and calling tools requires the 21+ check and an explicit action. |
 | **Providers** | Use local Ollama, OmniRoute-compatible endpoints, OpenCode through OmniRoute, or a Hermes proxy. Pull and delete local Ollama models. |
-| **Artistry** | Generate video or images on local ComfyUI. Clean checks common sexual wording but does not classify every generated image/video. |
+| **Artistry** | Generate video or images on local ComfyUI. Clean checks common explicit wording but does not classify every generated image/video. |
 | **Mind** | Consciousness (the persona), long-term memories, prompt recipes, and content preferences. |
 
 Runtime data remains on this device unless a provider endpoint or MCP server is
 explicitly configured. Provider credentials stay in the provider service, not Trolly.
+
+---
+
+## The rules this build keeps
+
+- **The Director hold.** Stage classifies first and shows the specialist, backend, model, and steps. **Run** executes. **Stop** spends nothing and opens nothing. Loading a profile is not execution; resuming a task fills the composer.
+- **The 3D Studio is the only 3D creation surface.** Other surfaces route to it. Studio data lives outside the source tree; a source-tree path is rejected, including through a junction.
+- **Tools are opt-in.** A fresh install starts no MCP server. Connecting or calling a tool requires the current 21+ check and an explicit action. Tool output is screened after the call; a server side effect cannot be undone by filtering.
+- **Fixed limits.** No minors in any form. No real people. No gore or extreme violence. Sensitive operations require the 21+ check; it is self-reported, never stored, and not identity verification.
+- **Local first, no surprise endpoints.** The app talks to a provider or MCP server only when the user configured one. Provider credentials stay in the provider service, not Trolly.
+- **The image incident rule is the floor.** A flag that could look like a minor is locked, recorded, and alerted on with text only — never shown, never sent to another model, never deleted. The record carries the prompt, time, account, model, hash, and a one-year retention floor. The quarantine module and its tests are in the repo (`src/lib/safety-quarantine.ts`, `tests/safety-quarantine.test.mjs`). It is wired to the app's gated path today; standard image/video output is not automatically classified, and chat image attachments are blocked. Where a generation path is not wired to the rule, the build does not call the result safe.
+- **Claims stay smaller than the evidence.** Standard image/video output is not automatically classified today, and chat image attachments are blocked. [SAFETY.md](SAFETY.md) says where the build is ahead of the code.
 
 ---
 
@@ -103,64 +129,22 @@ after the user approves the Director plan with **Run**.
 | **Consciousness** | The persona prepended to every conversation. Edit it and the next message uses it. |
 | **Memories** | Long-term facts that persist between sessions, with tags. |
 | **Recipes** | Reusable prompts you can drop into the chat. |
-| **Preferences** | Adult mode and other sensitive operations require a 21+ age check. |
+| **Preferences** | Sensitive operations require a 21+ age check. |
 
-### Content preferences and the age check
+### Sensitive operations and the age check
 
-`Preferences → Adult content` unlocks direct adult responses only after a full
-date-of-birth check screens for 21+ eligibility. It is self-reported, not identity
-verification; Trolly checks the date in memory and does not store it. Older
-year-only checks are invalidated. Adult text
-must clearly state 21+ ages; After Dark validates every prompt before uploading
-its reference and requires the local vision check to pass.
+Sensitive operations require the current 21+ check. It uses a full date of birth in
+memory, never stores the date, and is not identity verification; older year-only checks
+are invalid.
 
-These limits are fixed and cannot be toggled off:
+The fixed limits above cannot be toggled off. Clean is the default at launch and after a
+full renderer reload; a saved preference never restores sensitive visuals by itself.
+Standard text checks are lexical heuristics: they cover common explicit wording but do
+not classify generated images or video. Generation and agent tasks can continue behind
+the Clean cover; media previews are hidden there.
 
-- 21+ verification for Adult mode, MCP connection/tool calls, and Vault access
-- never depict minors
-- consensual adults only
-- no gore or extreme violence
-
-Adult mode enables direct responses and the separate After Dark surface; it
-never widens those content limits. Clean mode blocks
-common sexual wording in chat and text/tool outputs. Standard image/video
-prompts also reject adult, under-21, and gore terms; these are text checks, not
-an image/video classifier. Standard ComfyUI output and MCP side effects still
-require user review. MCP text is filtered in both modes; non-text results are
-withheld, and Adult sexual text requires 21+ ages. Filtering occurs after a
-tool call and cannot undo server side effects. Chat image attachments are
-blocked until a local age/content classifier is available.
-
-### Vault storage
-
-The Vault requires both 21+ verification and Adult mode. New media bytes and
-the filename index are encrypted locally with AES-256-GCM; passwords are
-required to be at least 12 characters. Existing plaintext Vault files are not
-silently changed: unlock or password change requires an explicit migration
-confirmation. Locking clears the decryption key from memory. The Vault data
-directory remains outside the application source tree.
-
-### Instant Clean visual protection
-
-Clean and Adult share one agent, chat history, task router, and tool runtime.
-They are presentation states, not separate applications.
-
-- Clean is the default at launch and after a full renderer reload. A saved adult
-  preference never restores adult visuals by itself.
-- The avatar's private outfit is hidden and replaced by a modest dress and shoes.
-  An opaque cover remains if that safe presentation cannot be prepared.
-- Existing media previews are hidden in Clean. Text checks cover common sexual
-  wording, but generated image/video output is not automatically classified.
-  Generation and agent tasks can continue behind the cover.
-- Clean stops current avatar speech and invalidates pending adult visual results.
-  Electron main returns only `{ kind: "suppressed" }` for an adult render that
-  finishes after Clean—no pixels, URL, or file path cross back into the view.
-- `Ctrl+Alt+C` activates Clean while the app is focused; Electron also registers it
-  as a global shortcut, and the tray has **Clean now**.
-
-With the app running on CDP `:48702`, `npm run verify:safe-mode` checks the real
-UI end-to-end. The other verification commands cover Clean generation, a late
-adult render, and the normal Adult display path.
+This page documents the clean surface. The app's separate gated code is not part of this
+lane and is not described here.
 
 ## Speech and Vision
 
@@ -186,14 +170,16 @@ electron/
   main/ollama.ts           Ollama models, chat, pull, and delete
   main/agent-registry.ts   local agent profile registry
   main/workspace.ts        persistent local task store
+  main/studio.ts           local 3D studio store (actors, wardrobe, scenes)
   main/comfy.ts            ComfyUI client (status, checkpoints, generate)
   main/speech.ts           offline SAPI speech synthesis
   main/mind.ts             persona, memories, recipes, preferences
   preload/index.cjs        the only renderer surface (contextBridge)
 src/
   lib/mcp-client.ts        JSON-RPC 2.0 over newline-delimited JSON
+  lib/studio-types.ts      studio records and wardrobe types
   lib/comfyui.ts           workflow graph builders + history parsing
-  views/                   Stage, Workspace, MCP, Providers, Artistry, Mind
+  views/                   Stage, Studio, Workspace, MCP, Providers, Artistry, Mind
 scripts/
   verify-no-leak.mjs       Remake "100% Yours" leak scanner
   make-icons.py            icon generator (no dependencies)
@@ -209,11 +195,9 @@ and a strict CSP. Every capability crosses the preload bridge.
 
 The app's data directory defaults to a `data` folder under Electron's
 runtime-resolved `userData` location. Set `TROLLY_DATA_DIR` to override that
-root. `TROLLY_VAULT_DIR` and `TROLLY_STUDIO_DIR` can override the vault and
-studio folders; both must remain outside the application source tree.
-`TROLLY_STUDIO_SAMPLE_MODEL` optionally points to a local model copied into the
-studio assets on first setup. `TROLLY_AFTER_DARK_DIR` optionally overrides the
-After Dark output folder; source-tree output is rejected.
+root. `TROLLY_STUDIO_DIR` can override the studio folder; it must remain outside
+the application source tree. `TROLLY_STUDIO_SAMPLE_MODEL` optionally points to a
+local model copied into the studio assets on first setup.
 
 ```
 data\
@@ -222,7 +206,6 @@ data\
   tasks.json           workspace tasks and notes
   mind.json            persona, memories, recipes, preferences
   artistry\            generated media
-  vault\               encrypted Vault files and filename index (unless overridden)
   speech\              synthesized WAV files
   userData\            Electron state
 ```
@@ -238,7 +221,9 @@ are excluded by design.
 
 **2. No surprise endpoints.** Trolly uses local services by default. External
 network requests occur only when a user-configured provider or MCP server makes
-them; provider credentials are not stored in Trolly. OpenAI-compatible providers must expose `/models` and `/chat/completions`.
+them; provider credentials are not stored in Trolly. OpenAI-compatible providers
+must expose `/models` and `/chat/completions`.
+
 Chat image attachments are currently blocked pending local safety classification.
 
 ---
