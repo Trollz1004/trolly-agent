@@ -2,7 +2,7 @@
 
 | Project | State | Next step |
 |---|---|---|
-| Trolly Agent (`D:\Trolly\app`) | **Lane consolidated 2026-11-13.** Alienware .40 is mission-only (Fable outreach for Trollz1004). The whole adult/test lane now lives in one folder `D:\Trolly` (app/, data/, studio-nsfw/, tools/, airi/, workflows/, memory/, handoff/ + junctions for sow/comfy/pinokio/ollama/remake-engine/remakes/hermes-skills/git-helpers/npm-global). Sabretooth (i7-4960X/64GB/RX 6800 16GB AMD) is the target node. Same Nous account both nodes; open/public posture. | See `HANDOFF.md` in repo; verify on Sabretooth after migration |
+| Trolly Agent (`D:\Trolly\app`) | **Lane consolidated 2026-11-13.** Alienware .40 is mission-only (Fable outreach for the clean account). The whole adult/test lane now lives in one folder `D:\Trolly` (app/, data/, studio-nsfw/, tools/, airi/, workflows/, memory/, handoff/ + junctions for sow/comfy/pinokio/ollama/remake-engine/remakes/hermes-skills/git-helpers/npm-global). Sabretooth (i7-4960X/64GB/RX 6800 16GB AMD) is the target node. Same Nous account both nodes; open/public posture. | See `HANDOFF.md` in repo; verify on Sabretooth after migration |
 | Trolly repo | `youandinotai/trolly-agent` is the ONLY lane repo (branch `feature/initial-build`, head `46b2f87`). `remake-airi` merged in as `airi-remake/` (history preserved) then archived. `Hermes` repo (mission config, D:\Grin Droid) + date app repo stay separate — nothing adult touches them. | none |
 | Trolly Studio + VRM avatar + Kokoro voices + Clean gate | ✅ 68 tests, typecheck, leak scan, 9/9 live safe-mode checks, real After Dark suppression race, valid Kokoro WAV. 2026-11-13: cups/cap/dress fit fixed, Clean closet hides intimate pieces, hair white-bluish `#dff4ff`, Clean torso shader restore. | Authored SkinnedMesh garments (parametric fit still approximate in Adult); approved-asset Clean library; OS-global hotkey verify on Sabretooth; fresh AMD installs of ComfyUI/SoW |
 | Trolly live voice calls | ❌ NOT BUILT | Add mic → chat → animated TTS conversation with mute, interrupt, and end-call after avatar/audio verification |
@@ -16,7 +16,7 @@
 | Agent memory | ✅ in repo `memory/` (continuity.md, prefs.md, projects.md, handoff/) — moved from D:\Trolly\memory 2026-11-13 | keep updated; read at session start |
 
 ## Alienware .40 after the move
-- Mission-only, **isolated**: never pulls Trollz1004 repos.
+- Mission-only, **isolated**: never pulls clean-account repos.
 - D: drive moves to Sabretooth; lane data that stays behind may live on
   Alienware's C: (user-authorized exception to the D:-only rule, 2026-11-13).
 

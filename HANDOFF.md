@@ -8,9 +8,9 @@ Written on Alienware (.40) before the NSFW lane moves to Sabretooth (.15).
 ## 0. Node strategy (read first)
 
 - **Alienware (.40, this machine): mission-only.** Fable orchestrates outreach here
-  to fund the existing Trollz1004 platforms. No NSFW work, no test bots, no adult
+  to fund the existing clean-account platforms. No NSFW work, no test bots, no adult
   lane on this node. Mission > NSFW, always. After the D: drive moves to
-  Sabretooth, this node is **isolated**: it never pulls Trollz1004 repos, and
+  Sabretooth, this node is **isolated**: it never pulls clean-account repos, and
   lane data that stays behind may live on its C: drive (user-authorized
   exception to the usual D:-only rule, 2026-11-13).
 - **Sabretooth (.15): the adult/test lane.** Everything in `D:\Trolly` moves to
@@ -31,7 +31,7 @@ Repo: `D:\Trolly\app` → GitHub private `youandinotai/trolly-agent`,
 branch `feature/initial-build`. Identity rule: push ONLY as `youandinotai`
 (repo-local credential helper `D:/git-helpers/gh-youandinotai.sh` +
 `credential.https://github.com.username youandinotai` are pinned — verified).
-Never touch Trollz1004 repos with this lane.
+Never touch clean-account repos with this lane.
 
 Local-first Electron + Vue 3 + TS companion:
 - Stage (chat + VRM avatar + vision attach + dictation + Kokoro female TTS,
@@ -227,5 +227,5 @@ Sabretooth caveats (RX 6800, AMD):
 ## 5. Standing rules (unchanged)
 
 D: only for all work files. Legal adults + consent always; no minors, no gore.
-No NSFW on Trollz1004 mission repos, ever. Screenshots/tests or it isn't done.
+No NSFW on mission repos, ever. Screenshots/tests or it isn't done.
 "200 OK" proves nothing.

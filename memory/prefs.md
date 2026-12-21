@@ -10,6 +10,6 @@
 - **MISSION > NSFW** — long-term mission (helping kids in hospitals) outranks fun.
   Spicy is a boredom-breaker for ~15-20hr/day work, never a goal.
 - Files: D: only, never C:. This includes generated media, Electron data, and test/temp caches.
-- GitHub isolation: youandinotai only for this lane; never Trollz1004. Never push NSFW into mission repos.
-- GitHub identity for work: `youandinotai` (never Trollz1004).
+- GitHub isolation: youandinotai only for this lane; never the clean account. Never push NSFW into mission repos.
+- GitHub identity for work: `youandinotai` (never the clean account).
 - Wants proofs: real tool output, screenshots, HTTP probes. "200 OK" alone proves nothing.

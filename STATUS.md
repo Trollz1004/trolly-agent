@@ -332,9 +332,9 @@ from scratch on it.
 - Panda names one agency skill before any model call. If Panda Code is down, local skill cards still name that skill. Chat stays with that agent. Image, video, and edit jobs stay in that chat and select only `artokun/gemma4-comfyui-mcp:e2b`. Comfy is the disconnected `npx --yes comfyui-mcp` template. Director Run still holds the call. After Connect, one Ollama tool round may call that server. Panda Code itself was not cloned or started. A live Gemma MCP call was not made. `node --test tests/comfy-mcp.test.mjs` — **4 passed, 0 failed**. The tool menu includes only a connected `npx --yes comfyui-mcp` server.
 - `ollama list` showed `artokun/gemma4-comfyui-mcp:e2b` already installed (3.4 GB). `ollama pull artokun/gemma4-comfyui-mcp:e2b` failed with a registry TLS handshake timeout and did not replace the local copy.
 - `gh repo edit youandinotai/trolly-agent --visibility public --accept-visibility-change-consequences` — repo is **public**: https://github.com/youandinotai/trolly-agent
-- Duplicate non-templates were archived, not copied: `gh repo archive youandinotai/never-ever-touches-trollz1004 --yes` (trolly snapshot), `gh repo archive youandinotai/never-touches-trollz1004 --yes` (grindroid remake copy). `youandinotai/remake-airi` was already archived; its remake lives in this repo as `airi-remake/`.
+- Duplicate non-templates were archived, not copied: `gh repo archive youandinotai/trolly-agent-snapshot --yes` (trolly snapshot), `gh repo archive youandinotai/nsfw-site-remake-archive --yes` (grindroid remake copy). `youandinotai/remake-airi` was already archived; its remake lives in this repo as `airi-remake/`.
 - `gh repo archive youandinotai/Hermes --yes` and `gh repo archive youandinotai/youandinotai --yes` — Hermes and the date app stay archived, not merged.
-- `gh repo list youandinotai --limit 100 --json name,url,visibility,isPrivate,isTemplate,isArchived,description` — active public product is `trolly-agent`. Left as templates: private `grindroid-ai` and archived private `youandinotai`. No Trollz1004 repo was fetched.
+- `gh repo list youandinotai --limit 100 --json name,url,visibility,isPrivate,isTemplate,isArchived,description` — active public product is `trolly-agent`. Left as templates: private `grindroid-ai` and archived private `youandinotai`. No clean-account repo was fetched.
 
 ## Known limits
 

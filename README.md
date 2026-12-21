@@ -1,5 +1,7 @@
 # Trolly Agent
 
+**21+ only. Adults only. No minors, ever — not aged up, not stylised, not implied.**
+
 A local-first desktop companion and agent workspace. Choose a provider and profile,
 review each routed task before it runs, manage local Ollama models, and connect only
 the MCP tools you configure.
@@ -7,6 +9,16 @@ the MCP tools you configure.
 Clean-room reimplementation of the AIRI desktop agent's *feature set* (Moeru AI,
 v0.14.1). Feature-matched and visually distinct — no original code, artwork, copy,
 fonts, or brand tokens are reused.
+
+> I'm an electrician, not a developer. I build this the way I was taught to work on a
+> live panel: prove it is dead, lock it out, and make the failure mode safe. — Josh
+
+**Read [SAFETY.md](SAFETY.md) and [INCIDENT.md](INCIDENT.md) before running it.** They are the floor: what this build refuses, what protects other people, what protects the models it uses, and where the code does not meet a rule yet. They do not move.
+
+**Public repo, private material.** This repository contains code, tests and policy. It
+never contains generated media, user data, identity documents, model weights, provider
+keys, Vault keys or `.soul` presets — those live outside the source tree under the
+runtime data directory. Public is the accountability; the material is never in the tree.
 
 ---
 
@@ -20,7 +32,7 @@ fonts, or brand tokens are reused.
 | **Tools (MCP)** | Configure stdio servers (filesystem, agent, browser, Playwright) or a Streamable HTTP URL. Connecting and calling tools requires the 21+ check and an explicit action. |
 | **Providers** | Use local Ollama, OmniRoute-compatible endpoints, OpenCode through OmniRoute, or a Hermes proxy. Pull and delete local Ollama models. |
 | **Artistry** | Generate video or images on local ComfyUI. Clean checks common sexual wording but does not classify every generated image/video. |
-| **Worlds** | Ten preset worlds, each with a lorebook: three stills and one clip of the same woman, plus 2D/3D stage scenery. |
+| **Worlds** | Ten preset worlds, each with a lorebook: three stills and one clip of one adult character, plus 2D/3D stage scenery. |
 | **Mind** | Consciousness (the persona), long-term memories, prompt recipes, and content preferences. |
 
 Runtime data remains on this device unless a provider endpoint or MCP server is
@@ -63,7 +75,7 @@ All of these are **clients** — Trolly Agent never owns the server.
 | OpenCode | OmniRoute by default | Uses the selected OpenCode-backed model exposed by the configured gateway. |
 | Hermes | `http://127.0.0.1:8645/v1` | Local OpenAI-compatible proxy, when available. |
 | ComfyUI | `http://127.0.0.1:8188` | Video / image generation on your GPU. |
-| Uncensored Local Studio | `http://127.0.0.1:8080` | stable-diffusion.cpp image API over a watched models directory. |
+| Local studio | `http://127.0.0.1:8080` | stable-diffusion.cpp image API over a watched models directory. |
 | Maestro | `http://127.0.0.1:7860` | Director backend. Plans and routes the media job. |
 | MCP servers | per-config | Tools the character can call. |
 

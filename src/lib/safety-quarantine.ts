@@ -3,7 +3,7 @@
  *
  * The rule this implements comes from Josh and applies to EVERY image, avatar
  * and render, in the clean (SFW) lane and the adult (NSFW) lane alike, on both
- * the Trollz1004 and youandinotai accounts:
+ * the clean and adult accounts:
  *
  *   1. Do not delete a flagged image. Do not show it to anyone: not Josh, not
  *      a user, not an agent or model. Never post, send, upload, share or

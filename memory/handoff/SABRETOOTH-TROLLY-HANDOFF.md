@@ -4,7 +4,7 @@ Full technical handoff lives in the repo: `D:\mira\trolly-agent\HANDOFF.md`
 (pushed to `youandinotai/trolly-agent` `feature/initial-build`).
 
 ## Node split going forward
-- **Alienware .40 — mission only.** Fable orchestrates outreach for Trollz1004
+- **Alienware .40 — mission only.** Fable orchestrates outreach for the clean account
   platforms. No NSFW, no test bots. Mission > NSFW.
 - **Sabretooth .15 — adult/test lane.** Trolly Agent, `D:\Grindroid`, SoW, test
   bots move to Sabretooth D: (i7-4960X · 64 GB · RX 6800 16 GB AMD · 1 TB SSD).

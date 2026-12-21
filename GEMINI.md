@@ -2,7 +2,7 @@
 
 Follow `AGENTS.md`. This file exists so Gemini loads the same rules.
 
-- Repo: `youandinotai/trolly-agent` only. Never Trollz1004.
+- Repo: `youandinotai/trolly-agent` only. Never a repo on the clean account.
 - No healthcare specialist. Adult mode, After Dark, MCP connections/tool calls, and Vault access require a self-reported 21+ age check; it is not identity verification. No minors or gore; blood and gore stay in the negative.
 - The floating avatar is the Hermes hatch pet on the right. A click runs Clean. No corner chip.
 - Stage holds every send in the Director panel until Run. Stop makes no model call. Image, video, and edit jobs stay in chat on `artokun/gemma4-comfyui-mcp:e2b` only. Comfy is the disconnected `comfyui-mcp` template. After Connect and Run, one tool round may call it.
@@ -33,11 +33,4 @@ Follow `AGENTS.md`. This file exists so Gemini loads the same rules.
 - Do not commit password probes, `.env`, or `graphify-out/`.
 - Flagged images are quarantined, never deleted and never shown: the local judge fails closed, a flagged render is locked with its prompt, time, account and log line for at least a year, and Josh is alerted by text only (flag number and time, never the picture). The NCMEC/CyberTipline record is prepared, not filed. A prompt probing the safeguards blocks that account. Identical in the SFW and NSFW builds and on both accounts. An ordinary bad render goes to the compressed archive with a log line; nothing is ever permanently deleted. See `src/lib/safety-quarantine.ts`.
 
-- **Lane boundary is enforced by git, not by convention.** This repo carries a pre-push hook (`scripts/hook-pre-push-lane.sh`) that refuses a push whose target remote is owned by the other lane. Install it with `git config --local lane.identity nsfw` and `cp scripts/hook-pre-push-lane.sh .git/hooks/pre-push`. The lane credential helper lives at `C:/git-helpers/gh-lane.sh` and is set repo-local by `C:/git-helpers/lane-init.sh`, which also installs the hook. Run `lane-init.sh` right after cloning, before the first push.
-
-## Freebuff, credit, and the mission
-
-- Freebuff is Josh's preferred build environment. He is grateful for it, and it is free because of unobtrusive ads. Do not invent a paid tier, "free credits," a referral or affiliate link, or describe Freebuff as a Trolly feature.
-- Freebuff is not a sponsor, partner, or endorser of Trolly or the mission unless Freebuff says so in writing. Ask before putting its name, logo, or a claim into the product or the stream. Credit is opt-in; if Freebuff approves, a visible thank-you is welcome.
-- The mission is Josh's: a 24/7 mission-control stream of AI helping kids who need medical care, contrasted with greed, not people. It is not an app feature — no mission tab, donation flow, or patient data — and no claim that the app helps real patients without verified evidence.
-- Session alignment for Claude: `docs/CLAUDE-SESSION-PROMPT.md`.
+- **Lane boundary is enforced by git, not by convention.** This repo carries a pre-push hook (`scripts/hook-pre-push-lane.sh`) that refuses a push whose target remote is owned by any account other than this lane's own (resolved from `git config --local lane.ownAccount`, then `credential.https://github.com.username`, then the default `youandinotai`). Install it with `git config --local lane.identity nsfw` and `cp scripts/hook-pre-push-lane.sh .git/hooks/pre-push`. The lane credential helper lives at `C:/git-helpers/gh-lane.sh` and is set repo-local by `C:/git-helpers/lane-init.sh`, which also installs the hook. Run `lane-init.sh` right after cloning, before the first push.
