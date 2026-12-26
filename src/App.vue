@@ -9,14 +9,12 @@ import MindView from './views/MindView.vue';
 import StudioView from './views/StudioView.vue';
 import WorkspaceView from './views/WorkspaceView.vue';
 import FloatingPets from './components/FloatingPets.vue';
-import VaultPanel from './components/VaultPanel.vue';
-import { appMode, applyModeState, loadMode, setAdultMode } from './lib/mode';
+import { appMode, loadMode } from './lib/mode';
 import { HARNESSES, customEndpointOrEmpty, harnessById, type HarnessId } from './lib/harness';
 
 type ViewId = 'stage' | 'workspace' | 'mcp' | 'providers' | 'artistry' | 'studio' | 'mind';
 
 const view = ref<ViewId>('stage');
-const vaultOpen = ref(false);
 const harness = ref<HarnessId>(harnessById(localStorage.getItem('trolly-provider') ?? 'local').id);
 const providerEndpoint = ref(
   customEndpointOrEmpty(
@@ -41,7 +39,6 @@ const hermesOnline = ref(false);
 const mcpConnected = ref(0);
 const mcpTotal = ref(0);
 const dataDir = ref('');
-const modeBusy = ref(false);
 
 function changeProvider(event: Event) {
   const selected = harnessById((event.target as HTMLSelectElement).value);
@@ -65,23 +62,6 @@ async function resumeWorkspaceTask(prompt: string) {
 
 function toggleGlance() {
   void window.trolly.glance.toggle();
-}
-
-/** Toggle the global content mode. The age gate lives in the Mind store. */
-function onCleanHotkey(event: KeyboardEvent) {
-  if (!event.ctrlKey || !event.altKey || event.code !== 'KeyC') return;
-  event.preventDefault();
-  void setAdultMode(false);
-}
-
-async function toggleAdult() {
-  if (modeBusy.value) return;
-  modeBusy.value = true;
-  try {
-    await setAdultMode(!appMode.adult);
-  } finally {
-    modeBusy.value = false;
-  }
 }
 
 async function refreshHealth() {
@@ -118,8 +98,6 @@ onMounted(async () => {
   const paths = await window.trolly.paths();
   dataDir.value = paths.dataDir;
   await loadMode();
-  window.trolly.mode.onChanged(applyModeState);
-  window.addEventListener('keydown', onCleanHotkey);
   await refreshHealth();
   window.trolly.mcp.onChanged(() => refreshHealth());
   setInterval(refreshHealth, 8000);
@@ -177,29 +155,6 @@ onMounted(async () => {
           MCP {{ mcpConnected }}/{{ mcpTotal }}
         </span>
 
-        <div class="mode-switch" :title="appMode.gateError || 'How the agent answers'">
-          <button
-            class="mode-btn"
-            :class="{ active: !appMode.adult }"
-            @click="setAdultMode(false)"
-          >
-            SFW
-          </button>
-          <button
-            class="mode-btn"
-            :class="{ active: appMode.adult }"
-            :disabled="!appMode.ageVerified || modeBusy"
-            :title="
-              appMode.ageVerified
-                ? 'Adult content mode'
-                : 'Complete the age check in Mind to enable adult mode'
-            "
-            @click="toggleAdult()"
-          >
-            Adult
-          </button>
-        </div>
-
         <button
           class="chip"
           :class="appMode.brainstorming ? 'online' : ''"
@@ -209,11 +164,8 @@ onMounted(async () => {
           <span class="led" />
           Brainstorm
         </button>
-        <button class="chip" type="button" title="Quick cover. Opens an AI news page. Esc brings this screen back. Does not change SFW." @click="toggleGlance">
+        <button class="chip" type="button" title="Quick cover. Opens an AI news page. Esc brings this screen back." @click="toggleGlance">
           News
-        </button>
-        <button class="chip" type="button" title="Locked image vault" @click="vaultOpen = true">
-          Vault
         </button>
         <select class="chip provider-switcher" :value="harness" aria-label="Provider" @change="changeProvider">
           <option v-for="item in HARNESSES" :key="item.id" :value="item.id">{{ item.label }}</option>
@@ -228,10 +180,6 @@ onMounted(async () => {
         <strong>{{ HARNESSES.find((item) => item.id === harness)?.label }}</strong>
         <span>{{ harness === 'local' ? HARNESSES.find((item) => item.id === harness)?.detail : (providerEndpoint || 'Enter a valid local or configured provider endpoint. Credentials stay in the provider service.') }}</span>
       </section>
-      <section v-if="!appMode.adult" class="clean-status" role="status">
-        <strong>Clean</strong>
-        <span>Hides existing previews and blocks common sexual wording in chat and standard generation. ComfyUI media is not automatically classified; inspect local renders before use.</span>
-      </section>
       <StageView v-show="view === 'stage'" :provider="harness" :provider-endpoint="providerEndpoint" @navigate="view = $event" />
       <WorkspaceView v-show="view === 'workspace'" @resume="resumeWorkspaceTask" />
       <McpView v-show="view === 'mcp'" />
@@ -239,7 +187,6 @@ onMounted(async () => {
       <ArtistryView v-show="view === 'artistry'" />
       <StudioView v-show="view === 'studio'" />
       <MindView v-show="view === 'mind'" />
-      <VaultPanel v-if="vaultOpen" @back="vaultOpen = false" />
     </main>
     <FloatingPets />
   </div>

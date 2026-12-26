@@ -168,16 +168,11 @@ async function previewVoice() {
 }
 
 async function speakText(text: string) {
-  const startedAdult = appMode.adult;
   speaking.value = true;
   speechStatus.value = 'Preparing natural voice…';
   try {
     const result = await window.trolly.speech.speak({ text, voice: voiceName.value || undefined });
     if (!result.audioBase64) throw new Error('speech engine returned no playable audio');
-    if (startedAdult && !appMode.adult) {
-      speechStatus.value = 'Speech stopped by Clean mode';
-      return;
-    }
     speechStatus.value = `Playing ${result.voice} · local Kokoro`;
     if (!avatarStage.value) throw new Error('avatar stage is not ready');
     await avatarStage.value.playSpeech(result.audioBase64, text);
@@ -354,7 +349,7 @@ async function runPreview() {
     messages.value.push({
       role: 'assistant',
       name: 'Trolly',
-      text: detail.includes('Clean mode') || detail.includes('21') || detail.includes('age/content classified')
+      text: detail.includes('Trolly blocked') || detail.includes('cannot be checked for content')
         ? detail
         : `I could not reach the model: ${detail}`,
     });
@@ -437,7 +432,7 @@ onUnmounted(() => {
 <template>
   <div class="view" style="padding: 0; overflow: hidden">
   <div class="stage">
-    <AvatarStage ref="avatarStage" :adult="appMode.adult" @speaking-change="speaking = $event" />
+    <AvatarStage ref="avatarStage" @speaking-change="speaking = $event" />
 
       <section class="chat">
         <div class="chat-log" ref="logEl">
@@ -497,7 +492,7 @@ onUnmounted(() => {
           </select>
           <div v-if="agentError" class="provider-error" role="status">{{ agentError }}</div>
           <div v-if="modelError" class="provider-error" role="status">{{ modelError }}</div>
-          <button class="btn sm" disabled title="Image attachments are disabled until local age/content classification is available" aria-describedby="stage-image-note">
+          <button class="btn sm" disabled title="Image attachments are disabled until Trolly can check them locally" aria-describedby="stage-image-note">
             Attach
           </button>
           <button
@@ -524,7 +519,7 @@ onUnmounted(() => {
             {{ busy ? '…' : 'Send' }}
           </button>
         </div>
-        <p id="stage-image-note" class="hint">Image attachments are disabled until Trolly can classify them locally.</p>
+        <p id="stage-image-note" class="hint">Image attachments are disabled until Trolly can check them locally.</p>
 
         <div v-if="voices.length" class="row voice-bar">
           <label class="hint">Voice</label>

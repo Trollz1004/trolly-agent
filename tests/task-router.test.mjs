@@ -17,7 +17,7 @@ test('media routes choose only local backends and useful models', () => {
   const edit = routeTaskDeterministic('img2img this portrait');
   const avatar = routeTaskDeterministic('use a VRM avatar');
   assert.equal(image.backend, 'comfyui-image');
-  assert.match(image.model, /pony/i);
+  assert.match(image.model, /z_image/i);
   assert.equal(video.backend, 'comfyui-ltxv');
   assert.match(video.model, /ltx/i);
   assert.equal(edit.backend, 'comfyui-img2img');

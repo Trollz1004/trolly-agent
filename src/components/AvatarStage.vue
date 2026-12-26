@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { onBeforeUnmount, onMounted, ref } from 'vue';
 
 import { AvatarEngine, type AvatarFraming, type AvatarQuality } from '../lib/avatar-engine';
 import { detectEmotion, type AvatarEmotion } from '../lib/avatar-motion';
@@ -9,7 +9,7 @@ const emit = defineEmits<{
   (event: 'speaking-change', speaking: boolean): void;
 }>();
 
-const props = withDefaults(defineProps<{ compact?: boolean; adult?: boolean }>(), { compact: false, adult: false });
+const props = withDefaults(defineProps<{ compact?: boolean }>(), { compact: false });
 
 const canvasEl = ref<HTMLCanvasElement | null>(null);
 const studioEl = ref<HTMLElement | null>(null);
@@ -38,9 +38,7 @@ const reducedMotion = ref(false);
 const dragging = ref(false);
 const customBackground = ref('');
 const customImage = ref('');
-const cleanCover = ref(false);
 const safeReady = ref(false);
-let adultScene: { background: string; accent: string; lightIntensity: number; imageUrl?: string } | null = null;
 
 const expressions: { id: AvatarEmotion; label: string }[] = [
   { id: 'neutral', label: 'Neutral' },
@@ -51,46 +49,10 @@ const expressions: { id: AvatarEmotion; label: string }[] = [
   { id: 'surprised', label: 'Surprised' },
 ];
 
-let presentationEpoch = 0;
-
-function applyPresentation(adult: boolean) {
-  const epoch = ++presentationEpoch;
-  if (!adult) {
-    cleanCover.value = !!modelName.value;
-    safeReady.value = false;
-    engine?.stopAudio();
-    if (engine && modelName.value) {
-      safeReady.value = engine.setCleanMode(true);
-      customBackground.value = '#25211d';
-      customImage.value = '';
-      requestAnimationFrame(() => {
-        if (epoch !== presentationEpoch) return;
-        cleanCover.value = !safeReady.value;
-      });
-    } else {
-      cleanCover.value = false;
-    }
-    return;
-  }
-  engine?.setCleanMode(false);
-  safeReady.value = false;
-  cleanCover.value = false;
-  if (adultScene) {
-    customBackground.value = adultScene.background;
-    customImage.value = adultScene.imageUrl ?? '';
-    engine?.setSceneLighting({ accent: adultScene.accent, intensity: adultScene.lightIntensity });
-  }
-}
-
-function onCleanStart() {
-  cleanCover.value = !!modelName.value;
-  safeReady.value = false;
-  applyPresentation(false);
-}
-
 async function openAvatar(file?: File) {
   if (!file || !engine) return;
   loading.value = true;
+  safeReady.value = false;
   error.value = '';
   try {
     const result = await engine.loadModel(file);
@@ -99,7 +61,7 @@ async function openAvatar(file?: File) {
     modelCreator.value = result.meta ?? '';
     selectedEmotion.value = 'neutral';
     engine.setEmotion('neutral');
-    applyPresentation(props.adult);
+    safeReady.value = engine.safeReady;
   } catch (reason: any) {
     error.value = reason?.message ?? String(reason);
   } finally {
@@ -134,8 +96,8 @@ function updatePointer(event: PointerEvent) {
 
 function saveSnapshot() {
   if (!engine || !modelName.value) return;
-  if (!props.adult && !safeReady.value) {
-    error.value = 'Snapshots are disabled while the Clean safety cover is active.';
+  if (!safeReady.value) {
+    error.value = 'Snapshots are off while the stage is covered.';
     return;
   }
   const link = document.createElement('a');
@@ -230,13 +192,6 @@ function clearGarments() {
 }
 
 function setScene(scene: { background: string; accent: string; lightIntensity: number; imageUrl?: string }) {
-  adultScene = { ...scene };
-  if (!props.adult) {
-    customBackground.value = '#25211d';
-    customImage.value = '';
-    engine?.setSceneLighting({ accent: '#ffd21a', intensity: 1 });
-    return;
-  }
   customBackground.value = scene.background;
   customImage.value = scene.imageUrl ?? '';
   engine?.setSceneLighting({ accent: scene.accent, intensity: scene.lightIntensity });
@@ -246,8 +201,6 @@ defineExpose({
   playSpeech, stopSpeech, loadModelData, setHair, setSmile,
   applyGarment, removeGarment, clearGarments, setScene,
 });
-
-watch(() => props.adult, (adult) => applyPresentation(adult));
 
 onMounted(() => {
   if (!canvasEl.value) return;
@@ -262,15 +215,12 @@ onMounted(() => {
     engine.setGaze(gazeEnabled.value);
     engine.setIdleAmount(idleAmount.value);
     engine.setMicSensitivity(micSensitivity.value);
-    window.addEventListener('trolly:clean-start', onCleanStart);
-    applyPresentation(props.adult);
   } catch (reason: any) {
     error.value = `WebGL could not start: ${reason?.message ?? reason}`;
   }
 });
 
 onBeforeUnmount(() => {
-  window.removeEventListener('trolly:clean-start', onCleanStart);
   engine?.dispose();
   engine = null;
 });
@@ -307,18 +257,17 @@ onBeforeUnmount(() => {
       @pointermove="updatePointer"
       @pointerleave="engine?.setPointer(0, 0)"
     >
-      <img v-if="customImage && props.adult" class="scene-backdrop-image" :src="customImage" alt="" />
+      <img v-if="customImage" class="scene-backdrop-image" :src="customImage" alt="" />
       <canvas
         ref="canvasEl"
         class="avatar-canvas"
         aria-label="Interactive 3D VTuber avatar"
-        :data-presentation="props.adult ? 'adult' : 'clean'"
         :data-safe-ready="safeReady ? 'true' : 'false'"
       />
 
-      <div v-if="cleanCover && modelName" class="avatar-safety-cover" role="status">
-        <strong>Clean stage</strong>
-        <span>{{ safeReady ? 'Safe outfit ready' : 'Covering private visuals while the safe outfit is prepared' }}</span>
+      <div v-if="modelName && !safeReady" class="avatar-safety-cover" role="status">
+        <strong>Stage covered</strong>
+        <span>Trolly could not recognise clothing on this model, so it stays covered. Try a dressed VRM exported from VRoid Studio.</span>
       </div>
 
       <div v-if="modelName" class="model-overlay">

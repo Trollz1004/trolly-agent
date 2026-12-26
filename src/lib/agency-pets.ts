@@ -7,7 +7,7 @@ export interface AgencyPet {
   profileKey: string;
 }
 
-/** The cast Panda's model pick is shown as. Personas live with the lane, not in the app repo remote. */
+/** The cast Panda's model pick is shown as. */
 export const AGENCY_PETS: AgencyPet[] = [
   { id: 'vtuber', name: 'Stage', role: 'Main live avatar', profileKey: 'specialized' },
   { id: 'hermes', name: 'Hermes', role: 'Floating pet', profileKey: 'integrations/hermes' },

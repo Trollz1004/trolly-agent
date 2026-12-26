@@ -14,9 +14,9 @@ export interface TaskRoute {
 
 const ROUTES: Record<TaskKind, { backend: TaskBackend; model: string }> = {
   avatar: { backend: 'stage-vrm', model: 'VRM 1.0 / three-vrm' },
-  image: { backend: 'comfyui-image', model: 'ponyDiffusionV6XL_v6StartWithThisOne.safetensors' },
+  image: { backend: 'comfyui-image', model: 'z_image_turbo_bf16.safetensors' },
   video: { backend: 'comfyui-ltxv', model: 'ltx-2.3-22b-distilled-fp8.safetensors' },
-  edit: { backend: 'comfyui-img2img', model: 'ponyDiffusionV6XL_v6StartWithThisOne.safetensors' },
+  edit: { backend: 'comfyui-img2img', model: 'z_image_turbo_bf16.safetensors' },
   chat: { backend: 'ollama-chat', model: 'active chat model' },
 };
 
@@ -34,13 +34,13 @@ export function routeTaskDeterministic(input: string): TaskRoute {
   if (/\b(vrm|vtuber|live2d|3d avatar|avatar on stage)\b/i.test(text)) {
     return routeFor('avatar', prompt, 'The request concerns a stage avatar or VRM character.');
   }
-  if (/\b(img2img|inpaint|outpaint|reference image|nsfw version|edit|remove|replace|variation)\b/i.test(text)) {
+  if (/\b(img2img|inpaint|outpaint|reference image|edit|remove|replace|variation)\b/i.test(text)) {
     return routeFor('edit', prompt, 'The request transforms an existing image or reference.');
   }
   if (/\b(video|animate|animation|movie|film clip|video clip)\b/i.test(text)) {
     return routeFor('video', prompt, 'The request asks for motion or a video clip.');
   }
-  if (/\b(image|picture|photo|draw|drawing|render|artwork|illustration|pinup|portrait)\b/i.test(text)) {
+  if (/\b(image|picture|photo|draw|drawing|render|artwork|illustration|portrait)\b/i.test(text)) {
     return routeFor('image', prompt, 'The request asks for a still image.');
   }
   return routeFor('chat', prompt, 'The request is conversational rather than a clear media job.');

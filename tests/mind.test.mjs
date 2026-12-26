@@ -91,65 +91,15 @@ test('a corrupt mind file does not crash the app', () => {
   assert.equal(store.read().recipes.length, 1);
 });
 
-test('adult content cannot be enabled before the age check', () => {
-  const store = new MindStore(tmpDir());
-  assert.throws(
-    () => store.setAdultContent(true),
-    /age check/i,
-    'the gate must refuse to open without verification',
-  );
-  assert.equal(store.readPreferences().adultContent, false);
-});
-
-test('a person under 21 is rejected and the gate stays shut', () => {
-  const store = new MindStore(tmpDir());
-  const today = new Date(2026, 10, 21);
-  assert.throws(() => store.verifyAge('2005-11-22', today), /at least 21/i);
-  assert.equal(store.readPreferences().ageVerified, false);
-  assert.throws(() => store.setAdultContent(true), /age check/i);
-});
-
-test('invalid and future birth dates are rejected', () => {
-  const store = new MindStore(tmpDir());
-  const today = new Date(2026, 10, 21);
-  for (const birthDate of ['1900-02-29', '2027-01-01', '2005-13-01', 'not-a-date']) {
-    assert.throws(() => store.verifyAge(birthDate, today), /valid date/i);
-  }
-});
-
-test('a 21-year-old can pass the check without persisting their birth date', () => {
-  const dir = tmpDir();
-  const store = new MindStore(dir);
-  const prefs = store.verifyAge('2005-11-21', new Date(2026, 10, 21));
-  assert.equal(prefs.ageVerified, true);
-  assert.equal(prefs.ageVerifiedFor, 21);
-  assert.ok(prefs.verifiedAt, 'records when the check happened');
-  assert.equal(fs.readFileSync(path.join(dir, 'mind.json'), 'utf8').includes('2005-11-21'), false);
-
-  const after = store.setAdultContent(true);
-  assert.equal(after.adultContent, true);
-
-  // Persisted, not just in memory.
-  assert.equal(new MindStore(dir).readPreferences().adultContent, true);
-});
-
-test('legacy 18+ confirmations are invalidated', () => {
+test('a mind file from an older version keeps its records and loses retired settings', () => {
   const dir = tmpDir();
   fs.writeFileSync(path.join(dir, 'mind.json'), JSON.stringify({
-    preferences: { adultContent: true, ageVerified: true, birthYear: 1990, verifiedAt: '2024-01-01T00:00:00.000Z' },
+    personas: [{ id: 'p1', name: 'Trolly', content: 'Be kind.', updatedAt: '2026-01-01T00:00:00.000Z' }],
+    memories: [],
+    recipes: [],
+    preferences: { retired: true },
   }));
   const store = new MindStore(dir);
-  assert.equal(store.readPreferences().ageVerified, false);
-  assert.equal(store.readPreferences().adultContent, false);
-  assert.throws(() => store.setAdultContent(true), /21\+ age check/i);
-});
-
-test('clearing the age check also switches adult content off', () => {
-  const store = new MindStore(tmpDir());
-  store.verifyAge('1990-01-01');
-  store.setAdultContent(true);
-
-  const prefs = store.resetVerification();
-  assert.equal(prefs.ageVerified, false);
-  assert.equal(prefs.adultContent, false, 'the preference must not outlive the check');
+  assert.equal(store.activePersona()?.content, 'Be kind.');
+  assert.equal('preferences' in store.read(), false);
 });

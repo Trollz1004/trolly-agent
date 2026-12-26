@@ -6,7 +6,7 @@ import { pathToFileURL } from 'node:url';
 import type { NewActor, NewGarment, NewScene, StudioActor, StudioDoc, StudioGarment, StudioScene } from '../../src/lib/studio-types.ts';
 import { WARDROBE_CATALOG } from '../../src/lib/wardrobe-catalog.ts';
 
-const CATEGORIES = new Set(['hat', 'top', 'dress', 'bikini', 'underwear', 'shoes']);
+const CATEGORIES = new Set(['hat', 'top', 'dress', 'shoes']);
 
 /** One-of-one local admin store. All uploads and records stay outside source trees. */
 export class StudioStore {
@@ -46,7 +46,11 @@ export class StudioStore {
       try { fs.copyFileSync(this.file, backup); } catch { /* preserve nothing if unreadable */ }
       return { actors: [], garments: [], scenes: [], activeActorId: null };
     }
-    const garments = Array.isArray(parsed.garments) ? parsed.garments : [];
+    const stored: StudioGarment[] = Array.isArray(parsed.garments) ? parsed.garments : [];
+    // Older closets can hold categories this build does not have. They are left
+    // out, and the original file is kept beside the store before it is rewritten.
+    const garments = stored.filter((item) => CATEGORIES.has(item?.category));
+    const dropped = garments.length !== stored.length;
     const known = new Set(garments.map((item: { id?: string }) => item.id).filter(Boolean));
     const actors = (Array.isArray(parsed.actors) ? parsed.actors : []).map((actor: StudioActor) => ({
       ...actor,
@@ -61,7 +65,11 @@ export class StudioStore {
     const hadGhosts = (parsed.actors ?? []).some((actor: StudioActor) =>
       (actor.garmentIds ?? []).some((id) => !known.has(id)),
     );
-    if (hadGhosts) this.write(doc);
+    if (dropped) {
+      const backup = `${this.file}.before-category-cleanup.json`;
+      if (!fs.existsSync(backup)) fs.copyFileSync(this.file, backup);
+    }
+    if (hadGhosts || dropped) this.write(doc);
     return doc;
   }
 
@@ -171,7 +179,7 @@ export class StudioStore {
     this.saveActor({
       id: 'actor-trolly', name: 'Trolly', role: 'actress', modelPath,
       hair: { color: '#dff4ff', length: 1, volume: 1 }, smile: 0.25,
-      garmentIds: ['garment-bikini'], sceneId: neon.id,
+      garmentIds: ['garment-dress'], sceneId: neon.id,
     });
   }
 }

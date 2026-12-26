@@ -33,7 +33,7 @@ test('a Panda choice replaces the chat model and leaves a studio route alone', (
   }, cards);
   assert.equal(image.source, 'panda');
   assert.equal(image.backend, 'comfyui-image');
-  assert.match(image.model, /pony/i);
+  assert.match(image.model, /z_image/i);
 });
 
 test('ordinary chat is not forced onto engineering', () => {

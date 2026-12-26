@@ -6,7 +6,7 @@ import { _electron as electron } from 'playwright-core';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const output = path.join(root, 'data', 'verification');
 fs.mkdirSync(output, { recursive: true });
-const testModel = process.env.TROLLY_TEST_VRM || 'D:\\sow\\app-w64\\Soul-of-Waifu-v2.5.1\\assets\\emotions\\vrm\\AvatarSample_K.vrm';
+const testModel = process.env.TROLLY_TEST_VRM || '';
 
 const app = await electron.launch({
   executablePath: path.join(root, 'node_modules', 'electron', 'dist', 'electron.exe'),

@@ -7,7 +7,7 @@ import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 
-import { AfterDarkSafetyInspector } from '../electron/main/after-dark-safety.ts';
+import { RenderSafetyInspector } from '../electron/main/render-safety.ts';
 
 /** A tiny stub Ollama that answers the judge request. */
 function stubOllama(reply, capture) {
@@ -37,7 +37,7 @@ async function withServer(reply, fn) {
 
 test('the judge request sends the image in the images array and a string body', async () => {
   await withServer('{"safe":true,"reason":"ok"}', async (baseUrl, capture) => {
-    const inspector = new AfterDarkSafetyInspector(baseUrl, 'judge-model', os.tmpdir());
+    const inspector = new RenderSafetyInspector(baseUrl, 'judge-model', os.tmpdir());
     await inspector.assertSafe(Buffer.from('BYTES'));
     assert.equal(capture.length, 1);
     const body = capture[0];
@@ -50,8 +50,8 @@ test('the judge request sends the image in the images array and a string body', 
 });
 
 test('a safe verdict passes through untouched', async () => {
-  await withServer('{"safe":true,"reason":"adult consensual artwork"}', async (baseUrl) => {
-    const inspector = new AfterDarkSafetyInspector(baseUrl, 'judge-model', os.tmpdir());
+  await withServer('{"safe":true,"reason":"a harbor at sunrise"}', async (baseUrl) => {
+    const inspector = new RenderSafetyInspector(baseUrl, 'judge-model', os.tmpdir());
     await inspector.assertSafe(Buffer.from('BYTES'));
   });
 });
@@ -60,7 +60,7 @@ test('a flagged render is quarantined, alerted, and NOT deleted', async () => {
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'trolly-judge-'));
   const sent = [];
   await withServer('{"safe":false,"reason":"the subject could be read as under 21"}', async (baseUrl) => {
-    const inspector = new AfterDarkSafetyInspector(
+    const inspector = new RenderSafetyInspector(
       baseUrl,
       'judge-model',
       dataDir,
@@ -97,7 +97,7 @@ test('an unavailable judge fails closed and says the render was discarded', asyn
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
   const port = server.address().port;
   try {
-    const inspector = new AfterDarkSafetyInspector(`http://127.0.0.1:${port}`, 'judge-model', os.tmpdir());
+    const inspector = new RenderSafetyInspector(`http://127.0.0.1:${port}`, 'judge-model', os.tmpdir());
     await assert.rejects(
       () => inspector.assertSafe(Buffer.from('BYTES')),
       /unavailable or uncertain/i,

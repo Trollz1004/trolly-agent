@@ -1,15 +1,13 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 
-import AfterDarkPanel from '../components/AfterDarkPanel.vue';
 import SafeMedia from '../components/SafeMedia.vue';
-import { appMode } from '../lib/mode';
 
 const status = ref<{ online: boolean; comfyuiVersion?: string; device?: string; vramTotal?: number; vramFree?: number; error?: string }>(
   { online: false },
 );
 
-const mode = ref<'video' | 'image' | 'after-dark'>('video');
+const mode = ref<'video' | 'image'>('video');
 
 /* What the local machine actually has installed. */
 const inventory = ref<{
@@ -23,7 +21,7 @@ const inventory = ref<{
 const model = ref('');
 
 /* Recently generated media, straight from the ComfyUI history. */
-const library = ref<{ filename: string; url: string }[]>([]);
+const library = ref<{ filename: string; url: string; reviewed: boolean }[]>([]);
 
 const positive = ref('a warm cozy cabin at dusk, cinematic lighting, high detail');
 const negative = ref('blurry, low quality, distorted');
@@ -37,10 +35,8 @@ const duration = ref(2);
  * Each backend wants its own shape: Z-Image Turbo is a distilled model that
  * wants 8 steps at square resolution, the LTX video model wants 4 steps.
  */
-function setMode(next: 'video' | 'image' | 'after-dark') {
-  if (next === 'after-dark' && !appMode.adult) return;
+function setMode(next: 'video' | 'image') {
   mode.value = next;
-  if (next === 'after-dark') return;
   if (next === 'image') {
     steps.value = 8;
     width.value = 1024;
@@ -54,6 +50,8 @@ function setMode(next: 'video' | 'image' | 'after-dark') {
 const busy = ref(false);
 const result = ref('');
 const resultFile = ref('');
+const resultKind = ref<'image' | 'video'>('image');
+const resultReviewed = ref(false);
 const routeNotice = ref('');
 
 function onTaskRoute(event: Event) {
@@ -61,7 +59,6 @@ function onTaskRoute(event: Event) {
   if (!route?.prompt) return;
   positive.value = route.prompt;
   if (route.task === 'video') setMode('video');
-  else if (route.task === 'edit' && appMode.adult) setMode('after-dark');
   else setMode('image');
   if (route.model && modelOptions.value.includes(route.model)) applyModel(route.model);
   routeNotice.value = `${route.source === 'jev' ? `JEV · ${route.routerModel ?? 'local'}` : 'Deterministic fallback'}: ${route.task} → ${route.backend}`;
@@ -72,9 +69,6 @@ onMounted(() => {
   refresh();
 });
 onBeforeUnmount(() => window.removeEventListener('trolly:task-route', onTaskRoute));
-watch(() => appMode.adult, (adult) => {
-  if (!adult && mode.value === 'after-dark') setMode('image');
-});
 
 /**
  * Per-model presets. Each backend wants different numbers: SDXL checkpoints
@@ -82,14 +76,14 @@ watch(() => appMode.adult, (adult) => {
  * want almost no steps and cfg 1.
  */
 const PRESETS: Record<string, { steps: number; cfg: number; sampler: string; scheduler: string; width: number; height: number }> = {
-  pony: { steps: 30, cfg: 7, sampler: 'euler', scheduler: 'normal', width: 832, height: 1216 },
+  sdxl: { steps: 30, cfg: 7, sampler: 'euler', scheduler: 'normal', width: 832, height: 1216 },
   zimage: { steps: 8, cfg: 1, sampler: 'res_multistep', scheduler: 'simple', width: 1024, height: 1024 },
   ltx: { steps: 4, cfg: 1, sampler: 'euler', scheduler: 'normal', width: 832, height: 1216 },
 };
 
 function presetFor(name: string) {
   const n = name.toLowerCase();
-  if (n.includes('pony')) return PRESETS.pony;
+  if (n.includes('xl')) return PRESETS.sdxl;
   if (n.includes('z_image') || n.includes('z-image')) return PRESETS.zimage;
   if (n.includes('ltx')) return PRESETS.ltx;
   return null;
@@ -129,10 +123,17 @@ async function refresh() {
 
 /** Models the picker offers for the current mode. */
 const modelOptions = computed(() =>
-  mode.value === 'image'
-    ? [...inventory.value.checkpoints, ...inventory.value.diffusionModels]
-    : [...inventory.value.checkpoints, ...inventory.value.diffusionModels],
+  [...inventory.value.checkpoints, ...inventory.value.diffusionModels],
 );
+
+const isVideo = (filename: string) => /\.(mp4|webm|mov)$/i.test(filename);
+
+function showItem(item: { filename: string; url: string; reviewed: boolean }) {
+  result.value = item.url;
+  resultFile.value = item.filename;
+  resultReviewed.value = item.reviewed;
+  resultKind.value = isVideo(item.filename) ? 'video' : 'image';
+}
 
 async function generate() {
   busy.value = true;
@@ -155,6 +156,8 @@ async function generate() {
     });
     result.value = out.url;
     resultFile.value = out.file;
+    resultReviewed.value = out.reviewed;
+    resultKind.value = mode.value;
   } catch (err: any) {
     result.value = `error: ${err?.message ?? err}`;
   } finally {
@@ -197,8 +200,8 @@ async function generate() {
     </div>
 
     <div class="panel">
-      <h2>{{ mode === 'after-dark' ? 'Studio mode' : 'Generate' }}</h2>
-      <p v-if="mode !== 'after-dark'" class="hint">A standard txt2img graph: checkpoint → text encode → sampler → decode → save.</p>
+      <h2>Generate</h2>
+      <p class="hint">A standard txt2img graph: checkpoint → text encode → sampler → decode → save.</p>
 
       <div class="field">
         <label>Mode</label>
@@ -209,21 +212,11 @@ async function generate() {
           <button class="btn sm" :class="{ primary: mode === 'image' }" @click="setMode('image')">
             Image (SD)
           </button>
-          <button
-            class="btn sm after-dark-tab"
-            :class="{ primary: mode === 'after-dark' }"
-            :disabled="!appMode.adult"
-            :title="appMode.adult ? 'Local adult img2img' : 'Enable adult mode in Mind first'"
-            @click="setMode('after-dark')"
-          >
-            After Dark
-          </button>
         </div>
       </div>
 
       <p v-if="routeNotice" class="route-notice">{{ routeNotice }}</p>
 
-      <template v-if="mode !== 'after-dark'">
       <div class="field">
         <label>Model</label>
         <select :value="model" @change="applyModel(($event.target as HTMLSelectElement).value)">
@@ -238,7 +231,7 @@ async function generate() {
       <div class="field">
         <label>Positive prompt</label>
         <textarea v-model="positive" />
-        <p class="hint">Text checks block common sexual wording, but generated images and video are not automatically classified. Review local renders before use or sharing.</p>
+        <p class="hint">Every image is checked on this computer before it is saved or shown. Video is not checked yet, so its preview stays hidden.</p>
       </div>
       <div class="field">
         <label>Negative prompt</label>
@@ -269,17 +262,16 @@ async function generate() {
       </div>
 
       <button class="btn primary" :disabled="busy || !status.online" @click="generate">
-        {{ busy ? 'rendering…' : 'Generate image' }}
+        {{ busy ? 'rendering…' : mode === 'video' ? 'Generate video' : 'Generate image' }}
       </button>
 
       <div v-if="result" style="margin-top: 14px">
         <SafeMedia
           v-if="!result.startsWith('error')"
           :src="result"
-          :kind="result.endsWith('.mp4') ? 'video' : 'image'"
+          :kind="resultKind"
+          :reviewed="resultReviewed"
           alt="Generated artwork"
-          :autoplay="result.endsWith('.mp4')"
-          :loop="result.endsWith('.mp4')"
         />
         <div class="scroll-box">{{ resultFile || result }}</div>
       </div>
@@ -292,12 +284,13 @@ async function generate() {
             :key="item.filename"
             class="lib-item"
             :title="item.filename"
-            @click="result = item.url"
+            @click="showItem(item)"
           >
             <SafeMedia
               class="library-media"
               :src="item.url"
-              :kind="item.filename.endsWith('.mp4') ? 'video' : 'image'"
+              :kind="isVideo(item.filename) ? 'video' : 'image'"
+              :reviewed="item.reviewed"
               :alt="item.filename"
               :controls="false"
             />
@@ -305,22 +298,13 @@ async function generate() {
           </button>
         </div>
       </div>
-      </template>
     </div>
 
-    <AfterDarkPanel
-      v-if="mode === 'after-dark'"
-      :online="status.online"
-      :checkpoints="inventory.checkpoints"
-      :prompt="positive"
-    />
   </div>
 </template>
 
 <style scoped>
 .route-notice { padding: 8px 10px; border-left: 2px solid var(--accent); background: var(--bg-panel); color: var(--text-dim); font: 11px var(--mono); }
-.after-dark-tab:not(:disabled) { color: #ff9a83; border-color: #7d3028; }
-.after-dark-tab.primary { background: var(--danger); border-color: var(--danger); color: #1b0e0b; }
 .lib-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));

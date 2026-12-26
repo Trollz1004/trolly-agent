@@ -2,8 +2,7 @@
  * Safety quarantine for flagged generated media.
  *
  * The rule this implements comes from Josh and applies to EVERY image, avatar
- * and render, in the clean (SFW) lane and the adult (NSFW) lane alike, on both
- * the Trollz1004 and youandinotai accounts:
+ * and render the app makes:
  *
  *   1. Do not delete a flagged image. Do not show it to anyone: not Josh, not
  *      a user, not an agent or model. Never post, send, upload, share or
@@ -19,7 +18,7 @@
  *   5. Block the user account if the prompt looks like someone trying to get
  *      around the safeguards.
  *
- * An ordinary bad render (a melted hand, a broken face on an adult) goes into
+ * An ordinary bad render (a melted hand, a broken face) goes into
  * a compressed archive with a log line. Nothing is ever permanently deleted.
  */
 
@@ -184,7 +183,7 @@ export async function quarantineFlaggedMedia(
 }
 
 /**
- * Archive an ordinary bad render (a melted hand, a broken face on an adult).
+ * Archive an ordinary bad render (a melted hand, a broken face).
  * It is compressed with a log line. Nothing is ever permanently deleted.
  */
 export function archiveBadRender(

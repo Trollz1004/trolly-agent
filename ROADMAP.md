@@ -9,15 +9,13 @@ half-built shelf.
 
 The skeleton everything else sits on.
 
-- Electron + Vue 3 + TypeScript shell; every byte of state on `D:`.
-- Chat against the local Ollama daemon, with image attach (vision via
-  `qwen2.5vl`) and offline SAPI speech output.
+- Electron + Vue 3 + TypeScript shell; all state in the local data directory.
+- Chat against the local Ollama daemon, with offline speech output.
 - MCP client (JSON-RPC over stdio). Three servers wired: ComfyUI (136 tools),
   Maestro (24), Computer Use (57).
-- ComfyUI generation: LTX-2.3 video, Z-Image Turbo image, Pony V6 (SDXL).
-- **Mind**: consciousness (persona), long-term memories, prompt recipes, and
-  age-gated content preferences.
-- Clean-room leak scanner, 25 tests, private repo under `youandinotai`.
+- ComfyUI generation: LTX-2.3 video, Z-Image Turbo image, SDXL checkpoints.
+- **Mind**: consciousness (persona), long-term memories, and prompt recipes.
+- Clean-room leak scanner and a unit test suite.
 
 ---
 
@@ -27,8 +25,8 @@ The skeleton everything else sits on.
 
 | Piece | What it does |
 |---|---|
-| **Model picker** | Every local model the machine actually has, grouped by kind: SDXL checkpoints (Pony V6, Illustrious), Z-Image Turbo, LTX video, Wan video. Reads ComfyUI's live model list, not a hardcoded list. |
-| **Parameter panel** | Per-model params that actually apply — Pony wants euler/normal/cfg 7/steps 30 and a specific prompt tag order; Z-Image wants res_multistep/simple/cfg 1/steps 8. The panel switches with the model. |
+| **Model picker** | Every local model the machine actually has, grouped by kind: SDXL checkpoints, Z-Image Turbo, LTX video, Wan video. Reads ComfyUI's live model list, not a hardcoded list. |
+| **Parameter panel** | Per-model params that actually apply — SDXL wants euler/normal/cfg 7/steps 30; Z-Image wants res_multistep/simple/cfg 1/steps 8. The panel switches with the model. |
 | **Live preview** | The result renders in the app the moment it lands, with the seed, sampler and timing visible. Regenerate from the same seed without retyping the prompt. |
 | **Media library** | Everything generated, on disk, browsable: thumbnail, model, seed, prompt. Reuse a past image's settings, or send it to image-to-video. |
 | **Image-to-video** | Feed any library image into Wan or LTX for a clip. |
@@ -63,17 +61,10 @@ fit, clothing quality, and natural posing remain an active verification lane.
 
 *The agent behaves differently depending on what you are doing.*
 
-### Clean / Adult toggle ✅ built as shared presentation states
+### Local image check ✅ built
 
-The global control now protects every visual surface without disabling the
-agent. Clean installs a safe avatar outfit, removes unreviewed media elements,
-stops adult speech playback, and suppresses late adult results through an
-Electron-main session epoch. Clean is restored on launch and renderer reload.
-The next visual-safety step is an approved-asset library, so known-safe media
-can be shown without opening the entire Adult presentation.
-
-Fixed limits that no toggle can switch off: legal adults only, consensual
-adults only, no gore, everything stays local.
+Every generated image is checked on this computer before it is saved or shown.
+The next step is the same check for video, so video previews can be shown too.
 
 ### Brainstorming — always on
 
@@ -93,8 +84,7 @@ Not a mode you enter. A standing capability.
 - **Editor** with live preview, scene reordering, and a version history.
 - **Continuity pass** — the agent checks names, timeline and world rules
   across chapters.
-- **Exotic genre library** — a prompt/style kit for the genres that need one
-  (erotica included, under the same adult-only rules).
+- **Genre library** — a prompt/style kit for the genres that need one.
 - **Export** to Markdown, plain text, EPUB.
 
 ---
@@ -132,6 +122,4 @@ written reasons. Below the bar, it goes back.
    scanner fails the build if one appears.
 2. **Local first.** Every backend is a local server. The only outbound
    requests are to the providers you configure.
-3. **D: only.** Source, state, models, and media live on `D:`.
-4. **Adults only, always.** The mode toggle is a preference; the limits are
-   not.
+3. **General audience, always.** The content limits are fixed, not a setting.

@@ -1,4 +1,4 @@
-export type GarmentCategory = 'hat' | 'top' | 'dress' | 'bikini' | 'underwear' | 'shoes';
+export type GarmentCategory = 'hat' | 'top' | 'dress' | 'shoes';
 
 export interface StudioGarment {
   id: string;

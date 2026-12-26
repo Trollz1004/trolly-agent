@@ -3,7 +3,6 @@ import { onMounted, ref } from 'vue';
 
 import type { McpServerState, McpTool } from '../env';
 import { COMFY_MCP_MODEL, COMFY_MCP_SERVER } from '../lib/comfy-mcp';
-import { appMode } from '../lib/mode';
 
 const servers = ref<McpServerState[]>([]);
 const tools = ref<Record<string, McpTool[]>>({});
@@ -130,7 +129,7 @@ onMounted(refresh);
       <h2>Tool servers</h2>
       <p class="hint">
         Configure filesystem, agent, browser, Playwright, or ComfyUI MCP here. ComfyUI MCP is the tool surface for {{ COMFY_MCP_MODEL }} only. New servers stay disconnected until you choose Connect.
-        A 21+ age check is required to connect or run tools. Servers run with your account's OS permissions; Trolly does not sandbox their commands.
+        Servers run with your account's OS permissions; Trolly does not sandbox their commands.
       </p>
       <p class="clean-status" role="status">
         <strong>Filesystem boundary</strong>
@@ -138,7 +137,7 @@ onMounted(refresh);
       </p>
       <p class="clean-status" role="status">
         <strong>Tool results</strong>
-        <span>Trolly filters returned text in both modes and withholds non-text results. Filtering happens after the tool runs and cannot undo its side effects.</span>
+        <span>Trolly filters returned text and withholds non-text results. Filtering happens after the tool runs and cannot undo its side effects.</span>
       </p>
 
       <form class="mcp-form" @submit.prevent="addServer">
@@ -195,7 +194,7 @@ onMounted(refresh);
         <button
           v-if="s.status !== 'connected'"
           class="btn sm"
-          :disabled="busy === s.id || !s.command || !!configurationError || !appMode.ageVerified"
+          :disabled="busy === s.id || !s.command || !!configurationError"
           @click="connect(s)"
         >
           {{ busy === s.id ? '…' : 'Connect' }}

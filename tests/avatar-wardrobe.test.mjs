@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { buildGarmentSpec, normalizeHairSettings, normalizeHexColor, safeGarmentSpecs, shouldHideBaseCloth, shouldHideBaseShoes } from '../src/lib/avatar-wardrobe.ts';
+import * as THREE from 'three';
+
+import { AvatarWardrobe, baseCoverage, buildGarmentSpec, normalizeHairSettings, normalizeHexColor, safeGarmentSpecs, shouldHideBaseShoes } from '../src/lib/avatar-wardrobe.ts';
 
 test('replacement shoes hide only the original footwear', () => {
   assert.equal(shouldHideBaseShoes('N00_008_01_Shoes_01_CLOTH'), true);
@@ -10,22 +12,64 @@ test('replacement shoes hide only the original footwear', () => {
   assert.deepEqual(buildGarmentSpec('shoes', 1.6).pieces.map((piece) => piece.bone), ['leftFoot', 'rightFoot']);
 });
 
-test('replacement garments hide the dress and tie without removing sleeves, hair, or shoes', () => {
-  assert.equal(shouldHideBaseCloth('N00_007_02_Tops_01_CLOTH_01'), false);
-  assert.equal(shouldHideBaseCloth('N00_010_01_Onepiece_00_CLOTH'), true);
-  assert.equal(shouldHideBaseCloth('N00_000_Hair_00_HAIR'), false);
-  assert.equal(shouldHideBaseCloth('N00_008_01_Shoes_01_CLOTH'), false);
+test('base clothing counts only when it is recognised', () => {
+  assert.equal(baseCoverage(['N00_010_01_Onepiece_00_CLOTH']), 'full');
+  assert.equal(baseCoverage(['N00_007_02_Tops_01_CLOTH_01', 'N00_001_01_Bottoms_01_CLOTH']), 'full');
+  assert.equal(baseCoverage(['N00_007_02_Tops_01_CLOTH_01']), 'partial');
+  assert.equal(baseCoverage(['N00_008_01_Shoes_01_CLOTH']), 'none');
+  assert.equal(baseCoverage(['N00_000_00_Body_00_SKIN', 'custom']), 'none');
 });
 
-test('wardrobe supports hats, tops, dresses, bikini, and underwear as fitted primitives', () => {
+function dressedModel(names) {
+  const scene = new THREE.Scene();
+  const model = new THREE.Group();
+  scene.add(model);
+  const materials = names.map((name) => {
+    const material = new THREE.MeshStandardMaterial({ name });
+    model.add(new THREE.Mesh(new THREE.BoxGeometry(), material));
+    return material;
+  });
+  const wardrobe = new AvatarWardrobe();
+  wardrobe.attach(model, null, 1.6);
+  const pieces = () => {
+    let count = 0;
+    scene.traverse((object) => { if (object.userData.wardrobe) count += 1; });
+    return count;
+  };
+  return { wardrobe, materials, pieces };
+}
+
+test('chosen pieces go over the original clothes, and only shoes are swapped', () => {
+  const { wardrobe, materials, pieces } = dressedModel(['Tops_CLOTH', 'Bottoms_CLOTH', 'Shoes_CLOTH']);
+  assert.equal(wardrobe.safeReady, true);
+  assert.equal(pieces(), 0);
+  for (const category of ['hat', 'top', 'dress', 'shoes']) {
+    wardrobe.applyGarment({ id: category, category, color: '#111111', scale: 1 });
+  }
+  assert.deepEqual(materials.map((item) => item.visible), [true, true, false]);
+  wardrobe.clearGarments();
+  assert.deepEqual(materials.map((item) => item.visible), [true, true, true]);
+  assert.equal(pieces(), 0);
+});
+
+test('a partly dressed model gets a dress and shoes, and an unknown one stays covered', () => {
+  const partial = dressedModel(['Tops_CLOTH']);
+  assert.equal(partial.wardrobe.safeReady, true);
+  assert.equal(partial.pieces(), 3);
+  partial.wardrobe.applyGarment({ id: 'd', category: 'dress', color: '#111111', scale: 1 });
+  assert.equal(partial.pieces(), 3, 'the chosen dress replaces the fallback dress');
+  partial.wardrobe.clearGarments();
+  assert.equal(partial.pieces(), 3, 'clearing the outfit brings the fallback back');
+  assert.equal(dressedModel(['mystery']).wardrobe.safeReady, false);
+});
+
+test('wardrobe supports hats, tops, dresses, and shoes as fitted primitives', () => {
   assert.equal(buildGarmentSpec('hat', 1.6).pieces.length, 2);
   assert.equal(buildGarmentSpec('top', 1.6).pieces.length, 1);
   assert.equal(buildGarmentSpec('dress', 1.6).pieces.length, 1);
-  assert.equal(buildGarmentSpec('bikini', 1.6).pieces.length, 3);
-  assert.equal(buildGarmentSpec('underwear', 1.6).pieces.length, 1);
 });
 
-test('the Clean look always includes an opaque dress and shoes', () => {
+test('the fallback outfit is an opaque dress and shoes', () => {
   const safe = safeGarmentSpecs(1.6);
   assert.deepEqual(safe.map((item) => item.shape), ['dress', 'shoes']);
   assert.equal(safe[0].shape, 'dress');
@@ -33,8 +77,8 @@ test('the Clean look always includes an opaque dress and shoes', () => {
 });
 
 test('garment fitting scales with the avatar instead of hardcoded model sizes', () => {
-  const small = buildGarmentSpec('bikini', 1.2);
-  const tall = buildGarmentSpec('bikini', 1.8);
+  const small = buildGarmentSpec('top', 1.2);
+  const tall = buildGarmentSpec('top', 1.8);
   assert.ok(tall.pieces[0].scale[0] > small.pieces[0].scale[0]);
   assert.ok(Math.abs(tall.pieces[0].position[1]) > Math.abs(small.pieces[0].position[1]));
 });
@@ -46,15 +90,6 @@ test('hat crown is a cap, not a top hat', () => {
   const brim = buildGarmentSpec('hat', h).pieces[1];
   assert.ok(brim.position[1] >= h * 0.04, 'brim must sit on the skull');
   assert.ok(brim.scale[0] <= h * 0.18, 'brim must not flare like a top hat');
-});
-
-test('bikini cups stay centered on the chest and clear of the armpits', () => {
-  const h = 1.6;
-  const cups = buildGarmentSpec('bikini', h).pieces;
-  for (const cup of cups.slice(0, 2)) {
-    assert.ok(Math.abs(cup.position[0]) <= h * 0.05, 'cup x must be near the sternum');
-    assert.ok(cup.position[1] > -h * 0.15 && cup.position[1] < -h * 0.05, 'cups must sit on the chest, not the armpit or belly');
-  }
 });
 
 test('safe dress covers chest to below the hips and shoes sit at foot level', () => {

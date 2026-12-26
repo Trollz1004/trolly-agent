@@ -1,6 +1,6 @@
 # Trolly Agent
 
-**This page is the clean lane. SFW only. No minors, no real people, no graphic violence.**
+**A general-audience app. No minors, no real people, no graphic violence.**
 
 A local-first 3D agentic studio and desktop companion: build a character in 3D, dress it, set a scene, and give it tools through a Director preview that runs nothing until you press **Run**.
 
@@ -16,8 +16,8 @@ build refuses, what protects other people, what protects the models it uses, and
 the build is ahead of the code. It does not move.
 
 **Public repo, private material.** This repository contains code, tests, and policy. It
-never contains generated media, user data, patient data, identity documents, model
-weights, provider keys, Vault keys, or `.soul` presets — those live outside the source
+never contains generated media, user data, identity documents, model weights,
+provider keys, or `.soul` presets — those live outside the source
 tree under the runtime data directory. Public is the accountability; the material is
 never in the tree.
 
@@ -30,10 +30,10 @@ never in the tree.
 | **Stage** | Select a provider, model, and loaded agent profile. Every request waits in the Director preview; Stop makes no call. |
 | **Studio** | The only 3D creation surface: load a VRM or GLB actor, fit wardrobe, set hair, smile, and scene, and save the look locally. No model assets are committed. |
 | **Workspace** | Save tasks and notes locally, update their status, and resume them into Stage without auto-running. |
-| **Tools (MCP)** | Configure stdio filesystem, agent, browser, or Playwright servers. Connecting and calling tools requires the 21+ check and an explicit action. |
+| **Tools (MCP)** | Configure stdio filesystem, agent, browser, or Playwright servers. Connecting and calling tools requires an explicit action. |
 | **Providers** | Use local Ollama, OmniRoute-compatible endpoints, OpenCode through OmniRoute, or a Hermes proxy. Pull and delete local Ollama models. |
-| **Artistry** | Generate video or images on local ComfyUI. Clean checks common explicit wording but does not classify every generated image/video. |
-| **Mind** | Consciousness (the persona), long-term memories, prompt recipes, and content preferences. |
+| **Artistry** | Generate video or images on local ComfyUI. Every image is checked locally before it is saved or shown. Video is not checked, so its preview stays hidden. |
+| **Mind** | Consciousness (the persona), long-term memories, prompt recipes, and the app's fixed limits. |
 
 Runtime data remains on this device unless a provider endpoint or MCP server is
 explicitly configured. Provider credentials stay in the provider service, not Trolly.
@@ -43,11 +43,11 @@ explicitly configured. Provider credentials stay in the provider service, not Tr
 ## The rules this build keeps
 
 - **The Director hold.** Stage classifies first and shows the specialist, backend, model, and steps. **Run** executes. **Stop** spends nothing and opens nothing. Loading a profile is not execution; resuming a task fills the composer.
-- **Tools are opt-in.** A fresh install starts no MCP server. Connecting or calling a tool requires the current 21+ check and an explicit action. Tool output is screened after the call; a server side effect cannot be undone by filtering.
+- **Tools are opt-in.** A fresh install starts no MCP server. Connecting or calling a tool requires an explicit action. Tool output is screened after the call; a server side effect cannot be undone by filtering.
 - **The image incident rule is the floor.** A flag that could look like a minor is locked, recorded, and alerted on with text only — never shown, never sent to another model, never deleted. The evidence folder is kept; the app has no delete path.
-- **The rule is wired where it runs, not everywhere yet.** The quarantine module and its tests are in the repo (`src/lib/safety-quarantine.ts`, `tests/safety-quarantine.test.mjs`). It is wired to the app's gated path today; standard image/video output is not automatically classified, and chat image attachments are blocked. Where a generation path is not wired to the rule, the build does not call the result safe.
+- **Images are checked first.** Each generated image goes through a local vision check before a byte is saved or shown, and the check fails closed. Video is not checked yet: the file is saved locally and its preview stays hidden. ComfyUI also keeps its own copy of what it renders in its own output folder.
 
-[SAFETY.md](SAFETY.md) holds the rest: no minors, no real people, no graphic violence or suffering as spectacle, no patient data, no hidden endpoint, and no delete path for generated content or its record.
+[SAFETY.md](SAFETY.md) holds the rest: no minors, no real people, no graphic violence or suffering as spectacle, no private personal data, no hidden endpoint, and no delete path for generated content or its record.
 
 ---
 
@@ -104,10 +104,9 @@ already carries `--enable-cors-header "*"` for every installed instance.
 Fresh installs have no preconfigured or auto-started MCP processes. The Tools
 view provides templates for filesystem, custom agent tools, browser, and
 Playwright servers. The filesystem template requires an explicit allowed folder.
-New servers stay disconnected until the user chooses **Connect**; an existing
-server explicitly marked `enabled` in local configuration may reconnect at
-startup. MCP transport is currently stdio only. Configuration is saved in
-`data/mcp-servers.json`. Connecting or calling a tool requires the 21+ check.
+New servers stay disconnected until the user chooses **Connect**; nothing
+reconnects by itself at startup. MCP transport is currently stdio only. Configuration is saved in
+`data/mcp-servers.json`.
 The filesystem template passes the chosen folder to its server but does not
 sandbox the server process or its OS account.
 There is no separate plugin runtime; integrations are configured MCP servers.
@@ -128,22 +127,10 @@ after the user approves the Director plan with **Run**.
 | **Consciousness** | The persona prepended to every conversation. Edit it and the next message uses it. |
 | **Memories** | Long-term facts that persist between sessions, with tags. |
 | **Recipes** | Reusable prompts you can drop into the chat. |
-| **Preferences** | Sensitive operations require a 21+ age check. |
+| **Limits** | What the app always enforces. Nothing here can be switched off. |
 
-### Sensitive operations and the age check
-
-Sensitive operations require the current 21+ check. It uses a full date of birth in
-memory, never stores the date, and is not identity verification; older year-only checks
-are invalid.
-
-The fixed limits above cannot be toggled off. Clean is the default at launch and after a
-full renderer reload; a saved preference never restores sensitive visuals by itself.
-Standard text checks are lexical heuristics: they cover common explicit wording but do
-not classify generated images or video. Generation and agent tasks can continue behind
-the Clean cover; media previews are hidden there.
-
-This page documents the clean surface. The app's separate gated code is not part of this
-lane and is not described here.
+Text checks are lexical heuristics. They cover common wording and are not a promise
+that every reply is suitable.
 
 ## Speech and Vision
 
@@ -152,11 +139,11 @@ Both run locally, with no cloud service:
 - **Speech (TTS)** uses the Windows SAPI voice set through `System.Speech`.
   Audio is written to `data/speech/*.wav` and played back in-app.
 - **Vision attachments** are currently blocked in Stage because Trolly has no
-  age/content classifier for user-supplied images. The provider adapter itself
+  local content check for user-supplied images. The provider adapter itself
   sends images only to the selected Ollama service; removing the block requires
-  a separately reviewed local classifier.
+  a separately reviewed local check.
 - **Dictation** records a bounded WebM clip and transcribes it with a local
-  Whisper model if one is present in Ollama. The transcript passes the active
+  Whisper model if one is present in Ollama. The transcript passes the
   text-content policy before it is returned.
 
 ## Architecture
@@ -171,8 +158,9 @@ electron/
   main/workspace.ts        persistent local task store
   main/studio.ts           local 3D studio store (actors, wardrobe, scenes)
   main/comfy.ts            ComfyUI client (status, checkpoints, generate)
+  main/render-safety.ts    local image check, run before anything is saved
   main/speech.ts           offline SAPI speech synthesis
-  main/mind.ts             persona, memories, recipes, preferences
+  main/mind.ts             persona, memories, recipes
   preload/index.cjs        the only renderer surface (contextBridge)
 src/
   lib/mcp-client.ts        JSON-RPC 2.0 over newline-delimited JSON
@@ -203,7 +191,7 @@ data\
   agent-profiles.json  loaded local agent roster
   mcp-servers.json     MCP server registry
   tasks.json           workspace tasks and notes
-  mind.json            persona, memories, recipes, preferences
+  mind.json            persona, memories, recipes
   artistry\            generated media
   speech\              synthesized WAV files
   userData\            Electron state
@@ -224,7 +212,7 @@ alert. [SAFETY.md](SAFETY.md#tools-and-the-network) lists the exceptions. Provid
 credentials are not stored in Trolly. OpenAI-compatible providers must expose
 `/models` and `/chat/completions`.
 
-Chat image attachments are currently blocked pending local safety classification.
+Chat image attachments are currently blocked until they can be checked locally.
 
 ---
 

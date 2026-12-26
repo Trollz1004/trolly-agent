@@ -21,7 +21,7 @@ The product is an Electron desktop app with a Vue renderer. Users configure prov
 - Runtime data stays local unless the user configures a provider endpoint or server.
 - Stage classifies a request and presents the specialist, backend, model, and planned steps before any model or media call. Run executes; Stop makes no call.
 - MCP tools are explicit and configurable; do not silently run tools or agents.
-- Legal adults only. No minors, gore, or extreme violence; the safety gate remains fail-closed.
+- Suitable for a general audience. No minors, gore, or extreme violence; the image check fails closed.
 - Healthcare is not a router option.
 - Apps, Multi-Project, Design, Automations, Atlas, and Hot-Swap AI Plans are not built.
 

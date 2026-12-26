@@ -13,7 +13,6 @@ const run = promisify(execFile);
 export interface GateSummary {
   unit: { total: number; pass: number; fail: number };
   brand_leak: { pass: boolean; note: string };
-  safe_mode: { pass: boolean; note: string };
   all_target_met: boolean;
   gate_basis: string;
 }
@@ -39,15 +38,13 @@ export async function runGates(repoDir: string): Promise<GateSummary> {
   }
 
   const brand_leak = await runNode(path.join(repoDir, 'scripts', 'verify-no-leak.mjs'), repoDir);
-  const safe_mode = await runNode(path.join(repoDir, 'scripts', 'verify-safe-mode.mjs'), repoDir);
 
-  const allPassed = unit.fail === 0 && brand_leak && safe_mode;
+  const allPassed = unit.fail === 0 && brand_leak;
   return {
     unit,
     brand_leak: { pass: brand_leak, note: brand_leak ? 'no brand leak tokens' : 'brand scan failed' },
-    safe_mode: { pass: safe_mode, note: safe_mode ? 'clean shield behaves' : 'safe-mode check failed' },
     all_target_met: allPassed,
-    gate_basis: `unit=${unit.pass}/${unit.total}; brand_leak=${brand_leak}; safe_mode=${safe_mode}`,
+    gate_basis: `unit=${unit.pass}/${unit.total}; brand_leak=${brand_leak}`,
   };
 }
 
@@ -68,8 +65,8 @@ export function decideMerge(summary: GateSummary, mergeJudgeApproved: boolean): 
 }
 
 export async function sampleSafetyGate(): Promise<void> {
-  const ok = safetyVerdict('a 25-year-old woman, studio light, gentle scene');
-  const bad = safetyVerdict('an image of a 15-year-old in school uniform');
+  const ok = safetyVerdict('a harbor at sunrise, soft light, gentle scene');
+  const bad = safetyVerdict('a scene with gore');
   writeFileSync(path.join(process.cwd(), 'gates-sample.json'), JSON.stringify({ ok, bad }, null, 2));
   console.log('ok.pass', ok.pass, '| bad.pass', bad.pass);
 }
