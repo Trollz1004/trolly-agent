@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import { appMode } from '../lib/mode';
 
 const props = withDefaults(defineProps<{
   src: string;
@@ -9,18 +8,20 @@ const props = withDefaults(defineProps<{
   controls?: boolean;
   autoplay?: boolean;
   loop?: boolean;
-}>(), { kind: 'image', alt: 'Generated media', controls: true, autoplay: false, loop: false });
+  /** True only when the local safety check passed this exact file. */
+  reviewed?: boolean;
+}>(), { kind: 'image', alt: 'Generated media', controls: true, autoplay: false, loop: false, reviewed: false });
 
-/** Unreviewed media is not even mounted in Clean, so video cannot autoplay. */
-const protectedNow = computed(() => !appMode.adult);
+/** Unchecked media is not even mounted, so video cannot autoplay. */
+const protectedNow = computed(() => !props.reviewed);
 </script>
 
 <template>
   <div class="safe-media" :class="{ covered: protectedNow }">
     <div v-if="protectedNow" class="safe-media-cover" role="status">
-      <strong>Clean preview</strong>
-      <span>Unreviewed {{ props.kind }} hidden</span>
-      <small>Agent work continues · unlock Adult to view</small>
+      <strong>Preview hidden</strong>
+      <span>This {{ props.kind }} was not checked</span>
+      <small>The file stays on this computer</small>
     </div>
     <video
       v-else-if="props.kind === 'video'"

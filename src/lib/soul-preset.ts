@@ -1,8 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-import { containsAdultText } from './content-policy.ts';
-import { decryptVaultBytes, encryptVaultBytes } from './vault-lock.ts';
+import { containsExplicitText } from './content-policy.ts';
 
 export interface SoulPreset {
   id: string;
@@ -10,20 +9,19 @@ export interface SoulPreset {
   loraWeights: Record<string, number>;
   avatarModel: string;
   memoryContext: string[];
-  isNSFW: boolean;
 }
 
-export function parseSoulPreset(raw: SoulPreset, options: { ageVerified?: boolean } = {}): SoulPreset {
-  if (raw.isNSFW && !options.ageVerified) {
-    throw new Error('21+ verification is required before an NSFW .soul preset can load.');
+/** Copy known fields only. Memory that matches the content filter is redacted. */
+export function parseSoulPreset(raw: SoulPreset): SoulPreset {
+  if (!Array.isArray(raw.memoryContext)) {
+    throw new Error('This .soul preset has no readable memory, so this build cannot load it.');
   }
   return {
     id: raw.id,
     name: raw.name,
     loraWeights: { ...raw.loraWeights },
     avatarModel: raw.avatarModel,
-    memoryContext: [...raw.memoryContext],
-    isNSFW: raw.isNSFW,
+    memoryContext: raw.memoryContext.map((entry) => (containsExplicitText(entry) ? '[redacted]' : entry)),
   };
 }
 
@@ -37,30 +35,11 @@ function resolveSoulPath(dataDir: string, fileName: string): string {
   return filePath;
 }
 
-export function loadSoulPresetFile(
-  dataDir: string,
-  fileName: string,
-  options: { ageVerified?: boolean; key?: Buffer } = {},
-): SoulPreset {
-  const stored = JSON.parse(fs.readFileSync(resolveSoulPath(dataDir, fileName), 'utf8')) as SoulPreset & { sealedMemory?: string };
-  if (stored.sealedMemory) {
-    if (!options.key) throw new Error('Sealed .soul memory needs the Vault key.');
-    stored.memoryContext = JSON.parse(decryptVaultBytes(Buffer.from(stored.sealedMemory, 'base64'), options.key).toString('utf8')) as string[];
-  }
-  return parseSoulPreset(stored, options);
+export function loadSoulPresetFile(dataDir: string, fileName: string): SoulPreset {
+  return parseSoulPreset(JSON.parse(fs.readFileSync(resolveSoulPath(dataDir, fileName), 'utf8')) as SoulPreset);
 }
 
-export function saveSoulPresetFile(
-  dataDir: string,
-  preset: SoulPreset,
-  options: { clean?: boolean; adult?: boolean; key?: Buffer } = {},
-): void {
+export function saveSoulPresetFile(dataDir: string, preset: SoulPreset): void {
   const filePath = resolveSoulPath(dataDir, `${preset.id}.soul`);
-  const memory = options.clean
-    ? preset.memoryContext.map((entry) => (containsAdultText(entry) ? '[redacted]' : entry))
-    : preset.memoryContext;
-  const stored = options.adult
-    ? { ...preset, memoryContext: undefined, sealedMemory: encryptVaultBytes(Buffer.from(JSON.stringify(memory)), options.key as Buffer).toString('base64') }
-    : { ...preset, memoryContext: memory };
-  fs.writeFileSync(filePath, JSON.stringify(stored));
+  fs.writeFileSync(filePath, JSON.stringify(parseSoulPreset(preset)));
 }

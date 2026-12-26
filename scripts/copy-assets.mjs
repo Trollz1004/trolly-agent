@@ -11,7 +11,6 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 const copies = [
   ['electron/preload/index.cjs', 'dist/electron/main/preload/index.cjs'],
-  ['src/lib/after-dark-shared.js', 'dist/src/lib/after-dark-shared.js'],
   ['assets/icon.png', 'dist/electron/main/assets/icon.png'],
   ['assets/tray.png', 'dist/electron/main/assets/tray.png'],
 ];

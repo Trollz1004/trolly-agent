@@ -233,18 +233,6 @@ export class AvatarEngine {
     this.wardrobe.clearGarments();
   }
 
-  /** Switch only the presentation; model, chat, tools, and task state survive. */
-  setCleanMode(enabled: boolean): boolean {
-    const ready = this.wardrobe.setCleanMode(enabled);
-    if (enabled) {
-      this.stopAudio();
-      this.setEmotion('neutral');
-      this.setSmile(0.15);
-    }
-    if (this.model) this.renderer.render(this.scene, this.camera);
-    return ready;
-  }
-
   get safeReady(): boolean {
     return this.wardrobe.safeReady;
   }

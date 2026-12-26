@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import { chromium } from 'playwright-core';
 
-const outDir = 'D:/Trolly/data/verification';
+const outDir = 'data/verification';
 fs.mkdirSync(outDir, { recursive: true });
 const browser = await chromium.connectOverCDP('http://127.0.0.1:48702');
 const page = browser.contexts().flatMap((context) => context.pages()).find((candidate) => candidate.url().includes('Trolly/app'));

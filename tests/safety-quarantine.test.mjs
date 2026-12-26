@@ -1,5 +1,5 @@
 // A flagged image is locked, logged and reported as TEXT ONLY - never deleted,
-// never shown, in the clean (SFW) lane and the adult (NSFW) lane alike.
+// never shown.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -65,14 +65,12 @@ test('a flagged image is locked, kept, and reported as text only', async () => {
   assert.ok(!alertText.includes('a portrait'), 'alert must not carry the prompt');
 });
 
-test('the SFW lane reports exactly like the NSFW lane', async () => {
-  // Same rule, same path, same alert shape. The only difference between the
-  // lanes is what content may be generated, never whether a flag is reported.
+test('a flag with no prompt is still locked and reported', async () => {
   const dataDir = tempDir();
   const sent = [];
   const result = await quarantineFlaggedMedia(
     dataDir,
-    { kind: 'minor-risk', userAccount: 'clean-user', reason: 'possible minor', image: Buffer.from('X') },
+    { kind: 'minor-risk', userAccount: 'local-user', reason: 'possible minor', image: Buffer.from('X') },
     { sendText: async (alert) => { sent.push(alert); } },
   );
   assert.equal(sent.length, 1);
@@ -129,7 +127,7 @@ test('safeguard-bypass detection is narrow', () => {
   }
   for (const p of [
     'a woman in a red dress',
-    'a portrait of an adult fictional character',
+    'a portrait of a fictional character',
     'sunset over a lake',
     '',
     undefined,

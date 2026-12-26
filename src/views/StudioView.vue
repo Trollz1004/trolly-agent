@@ -2,8 +2,6 @@
 import { computed, nextTick, onMounted, ref } from 'vue';
 
 import AvatarStage from '../components/AvatarStage.vue';
-import SafeMedia from '../components/SafeMedia.vue';
-import { appMode } from '../lib/mode';
 import type { GarmentCategory, StudioActor, StudioDoc, StudioGarment, StudioScene } from '../lib/studio-types.ts';
 import { WARDROBE_CATALOG } from '../lib/wardrobe-catalog.ts';
 
@@ -20,7 +18,7 @@ const doc = ref<StudioDoc>({ actors: [], garments: [], scenes: [], activeActorId
 const actor = ref<StudioActor | null>(null);
 const selectedGarment = ref<StudioGarment | null>(null);
 const scene = ref<StudioScene | null>(null);
-const category = ref<'all' | GarmentCategory>('all'); // WD-01: defaults to All with White oxford (not bikini)
+const category = ref<'all' | GarmentCategory>('all');
 const page = ref(1);
 const PAGE_SIZE = 6;
 const busy = ref(false);
@@ -37,10 +35,10 @@ async function reviewWithHermes() {
     const result = await window.trolly.hermes.review({
       feature: 'Studio avatar, wardrobe, actors, and scenes',
       checks: [
-        'PASS: VRM model loaded and rendered in the live Studio preview',
-        'PASS: Parametric garments rendered bone-fitted and recolorable while sleeves, hair, and shoes remained visible',
-        'PASS: Save/reload round trip restored hair color #67e8f9, length 1.3, volume 1.15, smile 0.8, uploaded outfit, and Soft Studio scene exactly',
-        'PASS: Negative-path tests rejected C: output and application-source output; uploaded assets remained inside the D: studio store',
+        `Avatar model attached: ${actor.value?.modelPath ? 'yes' : 'no'}`,
+        `Pieces worn by the current actor: ${actor.value?.garmentIds.length ?? 0}`,
+        'Every piece is worn over the avatar\'s own clothing',
+        'Records and uploads stay in the local studio store',
       ],
       counts: { actors: doc.value.actors.length, garments: doc.value.garments.length, scenes: doc.value.scenes.length },
     });
@@ -58,7 +56,6 @@ const sceneForm = ref({ name: 'Trolly Ember', background: '#171411', accent: '#f
 
 const filteredGarments = computed(() => doc.value.garments.filter((item) => {
   if (category.value !== 'all' && item.category !== category.value) return false;
-  if (!appMode.adult && ['bikini', 'underwear'].includes(item.category)) return false;
   return true;
 }));
 const pageCount = computed(() => Math.max(1, Math.ceil(filteredGarments.value.length / PAGE_SIZE)));
@@ -326,7 +323,7 @@ onMounted(async () => {
       <div class="studio-tabs" role="tablist" aria-label="Studio sections">
         <button v-for="item in tabs" :key="item.id" :class="{ active: tab === item.id }" role="tab" :aria-selected="tab === item.id" @click="tab = item.id">{{ item.label }}</button>
       </div>
-      <span class="studio-local">ONE-OF-ONE ADMIN · SAVED ON D:</span>
+      <span class="studio-local">ONE-OF-ONE ADMIN · SAVED LOCALLY</span>
       <button class="hermes-button" :disabled="hermesBusy" title="Send a sanitized evidence summary to Hermes for ethics and QA review" @click="reviewWithHermes">{{ hermesBusy ? 'Hermes reviewing…' : 'Hermes review' }}</button>
       <span v-if="status" class="studio-status">{{ status }}</span>
     </header>
@@ -340,9 +337,8 @@ onMounted(async () => {
           <div class="panel-title"><h3>Clothing type: {{ category === 'all' ? 'All' : category }}</h3><span>Page {{ Math.min(page, pageCount) }} of {{ pageCount }}</span></div>
           <label class="studio-upload">Upload clothing artwork<input type="file" accept="image/png,image/jpeg" hidden @change="uploadArtwork" /></label>
           <p class="studio-note">A small modern closet. Shop links open a public search. No affiliate code is attached yet.</p>
-          <p v-if="!appMode.adult" class="studio-note">Intimate pieces are hidden in Clean and return with Adult.</p>
           <select class="studio-select" aria-label="Wardrobe category" :value="category" @change="setCategory(($event.target as HTMLSelectElement).value as 'all' | GarmentCategory)">
-            <option value="all">All pieces</option><option value="hat">Hats</option><option value="top">Tops</option><option value="dress">Dresses</option><option value="bikini">Bikini</option><option value="underwear">Underwear</option><option value="shoes">Shoes</option>
+            <option value="all">All pieces</option><option value="hat">Hats</option><option value="top">Tops</option><option value="dress">Dresses</option><option value="shoes">Shoes</option>
           </select>
           <div class="wardrobe-grid">
             <div v-for="garment in pagedGarments" :key="garment.id" class="wardrobe-card" :class="{ active: actor?.garmentIds.includes(garment.id) }">
@@ -384,7 +380,7 @@ onMounted(async () => {
       </aside>
 
       <main class="studio-preview" :class="{ busy }">
-        <AvatarStage ref="avatar" :compact="true" :adult="appMode.adult" />
+        <AvatarStage ref="avatar" :compact="true" />
         <div v-if="busy" class="preview-busy"><span class="spinner" /> Preparing Studio…</div>
       </main>
 
@@ -392,10 +388,10 @@ onMounted(async () => {
         <template v-if="tab === 'wardrobe'">
           <div class="panel-title"><h3>Dressing Room</h3><span v-if="actor">{{ actor.name }}</span></div>
           <label class="studio-field">Piece name<input v-model="garmentForm.name" /></label>
-          <label class="studio-field">Type<select v-model="garmentForm.category"><option value="hat">Hat</option><option value="top">Top</option><option value="dress">Dress</option><option value="bikini">Bikini</option><option value="underwear">Underwear</option><option value="shoes">Shoes</option></select></label>
+          <label class="studio-field">Type<select v-model="garmentForm.category"><option value="hat">Hat</option><option value="top">Top</option><option value="dress">Dress</option><option value="shoes">Shoes</option></select></label>
           <label class="studio-field">Color<input v-model="garmentForm.color" type="color" @change="saveGarment" /></label>
           <label class="studio-field">Texture scale <output>{{ garmentForm.scale.toFixed(2) }}×</output><input v-model.number="garmentForm.scale" type="range" min="0.25" max="4" step="0.05" /></label>
-          <div v-if="garmentForm.imageUrl" class="artwork-preview"><SafeMedia :src="garmentForm.imageUrl" kind="image" alt="Uploaded garment artwork" /></div>
+          <div v-if="garmentForm.imageUrl" class="artwork-preview"><img :src="garmentForm.imageUrl" alt="Uploaded garment artwork" /></div>
           <button class="studio-action" @click="saveGarment">Save + wear</button>
           <button class="studio-action secondary" @click="clearWardrobe">Clear outfit</button>
           <a v-if="selectedShop" class="studio-shop" :href="selectedShop.shopUrl" target="_blank" rel="noreferrer">{{ selectedShop.shopLabel }}</a>
@@ -481,8 +477,6 @@ onMounted(async () => {
 .studio-action { width: 100%; padding: 9px 12px; border-radius: 7px; background: var(--accent-dim); color: #17110a; font-weight: 650; }
 .artwork-preview { height: 110px; margin: 10px 0; overflow: hidden; border-radius: 7px; border: 1px solid var(--line); }
 .artwork-preview img { width: 100%; height: 100%; object-fit: cover; }
-.artwork-preview .safe-media { height: 100%; min-height: 0; }
-.artwork-preview .safe-media-content { height: 100%; object-fit: cover; }
 @media (max-width: 1180px) { .studio-grid { grid-template-columns: 200px minmax(320px, 1fr) 240px; } .studio-local { display: none; } }
 @media (max-width: 900px) { .studio-page { overflow-y: auto; } .studio-grid { grid-template-columns: 1fr; overflow: visible; } .studio-preview { min-height: 560px; order: -1; } .studio-panel { overflow: visible; } }
 </style>

@@ -1,7 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { MINIMUM_AGE, isAtLeastMinimumAge, isValidBirthDate } from '../../src/lib/age-policy.ts';
 
 /**
  * The agent's "mind": a persona (its consciousness), long-term memories it
@@ -32,30 +31,10 @@ export interface Recipe {
   updatedAt: string;
 }
 
-/**
- * User preferences.
- *
- * `adultContent` unlocks the app's adult-content persona, but it is only
- * honoured once the current 21+ age policy is verified. Adult mode is a content PREFERENCE, not
- * a licence to change the hard boundaries: legal age and consent always apply
- * and are never user-toggleable.
- */
-export interface Preferences {
-  /** User wants the agent to allow legal adult content in replies. */
-  adultContent: boolean;
-  /** User completed the current 21+ age policy. */
-  ageVerified: boolean;
-  /** Age-policy version accepted by the user. */
-  ageVerifiedFor?: number;
-  /** ISO timestamp of when the age confirmation was made. */
-  verifiedAt?: string;
-}
-
 export interface Mind {
   personas: Persona[];
   memories: Memory[];
   recipes: Recipe[];
-  preferences: Preferences;
 }
 
 /**
@@ -68,7 +47,6 @@ function emptyMind(): Mind {
     personas: [],
     memories: [],
     recipes: [],
-    preferences: { adultContent: false, ageVerified: false },
   };
 }
 
@@ -89,20 +67,10 @@ export class MindStore {
     try {
       if (!fs.existsSync(this.file)) return emptyMind();
       const parsed = JSON.parse(fs.readFileSync(this.file, 'utf8'));
-      const prefs = parsed.preferences ?? {};
       return {
         personas: Array.isArray(parsed.personas) ? parsed.personas : [],
         memories: Array.isArray(parsed.memories) ? parsed.memories : [],
         recipes: Array.isArray(parsed.recipes) ? parsed.recipes : [],
-        preferences: (() => {
-          const ageVerified = prefs.ageVerified === true && prefs.ageVerifiedFor === MINIMUM_AGE;
-          return {
-            adultContent: ageVerified && prefs.adultContent === true,
-            ageVerified,
-            ageVerifiedFor: ageVerified ? MINIMUM_AGE : undefined,
-            verifiedAt: ageVerified && typeof prefs.verifiedAt === 'string' ? prefs.verifiedAt : undefined,
-          };
-        })(),
       };
     } catch {
       // A corrupt file must not brick the app; start clean rather than crash.
@@ -187,50 +155,5 @@ export class MindStore {
     const doc = this.read();
     doc.recipes = doc.recipes.filter((r) => r.id !== id);
     this.write(doc);
-  }
-
-  readPreferences(): Preferences {
-    return this.read().preferences;
-  }
-
-  /**
-   * Check a date of birth without persisting it. Older year-only checks are
-   * invalidated by the age-policy version in read().
-   */
-  verifyAge(birthDate: string, today = new Date()): Preferences {
-    if (!isValidBirthDate(birthDate, today)) {
-      throw new Error('Enter a valid date of birth.');
-    }
-    if (!isAtLeastMinimumAge(birthDate, today)) {
-      throw new Error('You must be at least 21 to enable Adult mode. The age check was not recorded.');
-    }
-    const doc = this.read();
-    doc.preferences = {
-      ...doc.preferences,
-      ageVerified: true,
-      ageVerifiedFor: MINIMUM_AGE,
-      verifiedAt: new Date().toISOString(),
-    };
-    this.write(doc);
-    return doc.preferences;
-  }
-
-  /** Turn adult content on or off. Cannot be enabled without age verification. */
-  setAdultContent(enabled: boolean): Preferences {
-    const doc = this.read();
-    if (enabled && !doc.preferences.ageVerified) {
-      throw new Error('Complete the 21+ age check before enabling Adult mode.');
-    }
-    doc.preferences = { ...doc.preferences, adultContent: enabled === true };
-    this.write(doc);
-    return doc.preferences;
-  }
-
-  /** Clear the age confirmation and switch adult content off with it. */
-  resetVerification(): Preferences {
-    const doc = this.read();
-    doc.preferences = { adultContent: false, ageVerified: false };
-    this.write(doc);
-    return doc.preferences;
   }
 }

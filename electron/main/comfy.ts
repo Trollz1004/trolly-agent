@@ -6,6 +6,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 import {
   buildLtxvVideoWorkflow,
@@ -32,8 +33,27 @@ export interface GenerateOptions {
   generateAudio?: boolean;
 }
 
+/** The local check every generated image must pass before it is saved or shown. */
+export interface RenderInspector {
+  assertSafe(image: Buffer, context?: { prompt?: string; logLines?: string[] }): Promise<void>;
+}
+
+const outputKey = (item: { filename: string; subfolder?: string; type?: string }) =>
+  `${item.type ?? 'output'}/${item.subfolder ?? ''}/${item.filename}`;
+
 export class ComfyClient {
-  constructor(private baseUrl: string, private dataDir: string) {}
+  // Plain fields, not TS parameter properties, so the test runner can load this file.
+  private readonly baseUrl: string;
+  private readonly dataDir: string;
+  private readonly inspector: RenderInspector;
+  /** ComfyUI outputs that passed the check in this session, mapped to the checked local copy. */
+  private readonly approved = new Map<string, string>();
+
+  constructor(baseUrl: string, dataDir: string, inspector: RenderInspector) {
+    this.baseUrl = baseUrl;
+    this.dataDir = dataDir;
+    this.inspector = inspector;
+  }
 
   private url(p: string) {
     return `${this.baseUrl.replace(/\/+$/, '')}${p}`;
@@ -78,20 +98,21 @@ export class ComfyClient {
   }
 
   /** Files the backend has already written, newest first. */
-  async outputs(limit = 40): Promise<{ filename: string; url: string }[]> {
+  async outputs(limit = 40): Promise<{ filename: string; url: string; reviewed: boolean }[]> {
     try {
       const res = await fetch(this.url('/history?max_items=' + limit));
       if (!res.ok) return [];
       const data = await res.json();
-      const out: { filename: string; url: string }[] = [];
+      const out: { filename: string; url: string; reviewed: boolean }[] = [];
       for (const entry of Object.values(data as Record<string, any>)) {
         for (const outputs of Object.values(entry?.outputs ?? {})) {
           const anyOut = outputs as any;
           for (const img of anyOut.images ?? []) {
-            out.push({ filename: img.filename, url: this.url(`/view?filename=${encodeURIComponent(img.filename)}&subfolder=${encodeURIComponent(img.subfolder ?? '')}&type=${img.type ?? 'output'}`) });
+            const local = this.approved.get(outputKey(img));
+            out.push({ filename: img.filename, reviewed: !!local, url: local ?? this.url(`/view?filename=${encodeURIComponent(img.filename)}&subfolder=${encodeURIComponent(img.subfolder ?? '')}&type=${img.type ?? 'output'}`) });
           }
           for (const vid of anyOut.videos ?? []) {
-            out.push({ filename: vid.filename, url: this.url(`/view?filename=${encodeURIComponent(vid.filename)}&subfolder=${encodeURIComponent(vid.subfolder ?? '')}&type=${vid.type ?? 'output'}`) });
+            out.push({ filename: vid.filename, reviewed: false, url: this.url(`/view?filename=${encodeURIComponent(vid.filename)}&subfolder=${encodeURIComponent(vid.subfolder ?? '')}&type=${vid.type ?? 'output'}`) });
           }
         }
       }
@@ -119,7 +140,11 @@ export class ComfyClient {
     }
   }
 
-  /** Submit a txt2img graph and return the rendered image as a local file. */
+  /**
+   * Submit a graph and return the render as a local file. An image is checked
+   * before a byte is written or returned. Video has no check yet, so it comes
+   * back marked as not reviewed and the renderer keeps it covered.
+   */
   async generate(options: GenerateOptions) {
     const opts = { ...options };
     if (opts.mode !== 'video' && !opts.checkpoint) {
@@ -127,7 +152,7 @@ export class ComfyClient {
       if (first) opts.checkpoint = first;
     }
     // The builder has to match the model the user picked:
-    //  - a full checkpoint (SDXL, so Pony and Illustrious) uses the classic
+    //  - a full checkpoint (SDXL family) uses the classic
     //    checkpoint -> KSampler chain;
     //  - a standalone diffusion model (Z-Image Turbo, LTX) has its own
     //    loader and sampler config.
@@ -165,11 +190,24 @@ export class ComfyClient {
       const fileRes = await fetch(viewUrl);
       if (!fileRes.ok) throw new Error(`ComfyUI /view failed: ${fileRes.status}`);
 
+      const bytes = Buffer.from(await fileRes.arrayBuffer());
+      const kind = opts.mode === 'video' ? 'video' : image.kind ?? 'image';
+      // Anything that was not asked for as video is treated as an image and checked.
+      const reviewed = opts.mode !== 'video';
+      if (reviewed) {
+        await this.inspector.assertSafe(bytes, {
+          prompt: opts.positive,
+          logLines: [`checkpoint: ${opts.checkpoint ?? 'default'}`],
+        });
+      }
+
       const outDir = path.join(this.dataDir, 'artistry');
       fs.mkdirSync(outDir, { recursive: true });
-      const file = path.join(outDir, image.filename);
-      fs.writeFileSync(file, Buffer.from(await fileRes.arrayBuffer()));
-      return { promptId, file, url: viewUrl, kind: image.kind ?? 'image' };
+      const file = path.join(outDir, path.basename(image.filename));
+      fs.writeFileSync(file, bytes);
+      const url = pathToFileURL(file).href;
+      if (reviewed) this.approved.set(outputKey(image), url);
+      return { promptId, file, url, kind, reviewed };
     }
     throw new Error('ComfyUI generation timed out');
   }

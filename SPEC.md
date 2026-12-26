@@ -1,15 +1,14 @@
 # Trolly Agent — Build Spec
 
 **Clean-room reimplementation of the AIRI desktop agent (Moeru AI, v0.14.1), our own version.**
-Target host: Alienware node `.40` (Windows 11, RTX 3070 8GB, 40GB RAM). All payloads on **D:**.
+Target host: a Windows 11 PC with an 8 GB GPU.
 
 ## 0. Provenance & rules (from REA + Remake)
 
 ### Source artifact studied
-- `D:\Trolly\airi\` — AIRI v0.14.1, Electron + Vue 3 + Vite/Rolldown, `app.asar` 526 MB
+- AIRI v0.14.1, Electron + Vue 3 + Vite/Rolldown, `app.asar` 526 MB
 - `moeru-ai/airi` on GitHub, MIT licensed. Original author: Moeru AI.
-- REA analysis: `D:\Trolly\app\rea\airi-evidence.json` (evidence bundle), extracted tree
-  `D:\Trolly\app\rea\airi-src\`
+- A local analysis of the installed app. It is not part of this repo.
 
 ### What we take (facts / ideas, MIT-permissible, re-implemented)
 - Feature *concepts*: a local-first desktop AI-companion shell with a 3D/2D stage, provider
@@ -44,7 +43,7 @@ Core screens
 Electron (main + preload + renderer), Vue 3 + Pinia renderer, TypeScript, Vite.
 
 ```
-D:\Trolly\app\
+trolly-agent/
   package.json          # name: "trolly-agent", our own metadata
   electron/
     main/index.ts       # window, tray, IPC, MCP supervisor, ComfyUI client
@@ -67,10 +66,8 @@ D:\Trolly\app\
 - Implements MCP `initialize` / `tools/list` / `tools/call` / `notifications/initialized`.
 - Tool registry: name, description, JSON-Schema input, enabled flag, per-character allowlist.
 - Tool calls stream into the chat transcript as system-authored cards.
-- Ships **pre-wired to this box's real servers**:
-  - `comfyui-fl-mcp` → `D:\Comfy-Desktop\ComfyUI-Installs\ComfyUI\standalone-env\python.exe`
-  - `maestro` → `D:\pinokio\api\maestro\app\env-agent\Scripts\python.exe`
-  - plus computer-use and browser MCP servers as they become available.
+- Ships with templates only. Nothing is pre-wired to one machine's paths, and nothing connects
+  until the user presses Connect.
 
 ### Computer use & browser
 - The character can be given a "hands" toolset that runs through MCP servers, not by
@@ -85,8 +82,7 @@ D:\Trolly\app\
 
 ## 3. Hard requirements
 
-- Everything runs from **D:**. Config/state under `D:\Trolly\app\data\`
-  (electron `userData` redirected there in `main/index.ts`).
+- Config and state live under Electron's `userData` folder, or `TROLLY_DATA_DIR` when it is set.
 - No outbound network at runtime except to the user-configured providers.
 - No secrets in the repo. `.env`-style keys live in the data dir, gitignored.
 - Owns its own ports, uncommon to avoid the game engine: **48700** (main), **48701** (devtools),

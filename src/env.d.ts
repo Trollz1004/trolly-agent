@@ -40,17 +40,6 @@ export interface WorkspaceTask {
   updatedAt: string;
 }
 
-export interface VaultStatus {
-  hasPassword: boolean;
-  unlocked: boolean;
-  encryptionVersion: 0 | 1 | null;
-}
-
-export interface VaultFile {
-  id: string;
-  name: string;
-}
-
 export interface Persona {
   id: string;
   name: string;
@@ -73,27 +62,10 @@ export interface Recipe {
   updatedAt: string;
 }
 
-export interface Preferences {
-  adultContent: boolean;
-  ageVerified: boolean;
-  ageVerifiedFor?: number;
-  verifiedAt?: string;
-}
-
 export interface MindDoc {
   personas: Persona[];
   memories: Memory[];
   recipes: Recipe[];
-  preferences: Preferences;
-}
-
-export interface SessionModeState {
-  adult: boolean;
-  ageVerified: boolean;
-  epoch: number;
-  visuals: 'adult' | 'protected';
-  agentAvailable: true;
-  speechAction: 'none' | 'stop';
 }
 
 export interface TrollyBridge {
@@ -163,10 +135,6 @@ export interface TrollyBridge {
     deleteMemory(id: string): Promise<void>;
     saveRecipe(payload: { id?: string; title: string; prompt: string }): Promise<Recipe>;
     deleteRecipe(id: string): Promise<void>;
-    readPrefs(): Promise<Preferences>;
-    verifyAge(birthDate: string): Promise<Preferences>;
-    setAdultContent(enabled: boolean): Promise<Preferences>;
-    resetVerification(): Promise<Preferences>;
   };
   speech: {
     voices(): Promise<{ id: string; name: string; culture: string; gender: 'female'; engine: 'kokoro'; description: string }[]>;
@@ -187,7 +155,8 @@ export interface TrollyBridge {
       textEncoders: string[];
       vaes: string[];
     }>;
-    outputs(limit?: number): Promise<{ filename: string; url: string }[]>;
+    /** `reviewed` is true only for images the local safety check passed in this session. */
+    outputs(limit?: number): Promise<{ filename: string; url: string; reviewed: boolean }[]>;
     generate(payload: {
       positive: string;
       negative?: string;
@@ -201,24 +170,7 @@ export interface TrollyBridge {
       filenamePrefix?: string;
       mode?: 'image' | 'video';
       duration?: number;
-    }): Promise<{ promptId: string; file: string; url: string; kind?: string }>;
-    generateAfterDark(payload: {
-      positive?: string;
-      negative?: string;
-      reference: { name: string; dataBase64: string };
-      seed?: number;
-      width?: number;
-      height?: number;
-      steps?: number;
-      cfg?: number;
-      sampler?: string;
-      scheduler?: string;
-      checkpoint?: string;
-      denoise?: number;
-    }): Promise<
-      | { kind: 'visible'; result: { promptId: string; file: string; url: string; kind: 'image'; outputDir: string } }
-      | { kind: 'suppressed' }
-    >;
+    }): Promise<{ promptId: string; file: string; url: string; kind?: string; reviewed: boolean }>;
   };
   mcp: {
     list(): Promise<McpServerState[]>;
@@ -243,27 +195,8 @@ export interface TrollyBridge {
     status(): Promise<{ online: boolean; model?: string; error?: string }>;
     review(packet: { feature: string; checks: string[]; counts?: Record<string, number> }): Promise<{ review: string; model: string; sanitized: true }>;
   };
-  mode: {
-    state(): Promise<SessionModeState>;
-    setAdult(enabled: boolean): Promise<SessionModeState>;
-    clean(): Promise<SessionModeState>;
-    acknowledgeClean(epoch: number): Promise<SessionModeState>;
-    onChanged(cb: (state: SessionModeState) => void): () => void;
-  };
   glance: {
     toggle(): Promise<{ covered: boolean }>;
-  };
-  vault: {
-    status(): Promise<VaultStatus>;
-    lock(): Promise<VaultStatus>;
-    setPassword(password: string): Promise<VaultStatus>;
-    unlock(password: string, confirmMigration?: boolean): Promise<VaultStatus>;
-    changePassword(current: string, next: string, confirmMigration?: boolean): Promise<VaultStatus>;
-    reset(password: string): Promise<VaultStatus>;
-    list(): Promise<VaultFile[]>;
-    add(payload: { name: string; dataBase64: string }): Promise<VaultFile>;
-    read(id: string): Promise<{ id: string; name: string; dataBase64: string } | null>;
-    remove(id: string): Promise<void>;
   };
   paths(): Promise<{ dataDir: string; appRoot: string }>;
 }

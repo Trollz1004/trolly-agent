@@ -34,10 +34,6 @@ contextBridge.exposeInMainWorld('trolly', {
     deleteMemory: (id) => ipcRenderer.invoke('trolly:mind:memory:delete', id),
     saveRecipe: (payload) => ipcRenderer.invoke('trolly:mind:recipe:save', payload),
     deleteRecipe: (id) => ipcRenderer.invoke('trolly:mind:recipe:delete', id),
-    readPrefs: () => ipcRenderer.invoke('trolly:mind:prefs:read'),
-    verifyAge: (birthDate) => ipcRenderer.invoke('trolly:mind:prefs:verify', birthDate),
-    setAdultContent: (enabled) => ipcRenderer.invoke('trolly:mind:prefs:adult', enabled),
-    resetVerification: () => ipcRenderer.invoke('trolly:mind:prefs:reset'),
   },
   speech: {
     voices: () => ipcRenderer.invoke('trolly:speech:voices'),
@@ -53,7 +49,6 @@ contextBridge.exposeInMainWorld('trolly', {
     generate: (payload) => ipcRenderer.invoke('trolly:comfy:generate', payload),
     inventory: () => ipcRenderer.invoke('trolly:comfy:inventory'),
     outputs: (limit) => ipcRenderer.invoke('trolly:comfy:outputs', limit),
-    generateAfterDark: (payload) => ipcRenderer.invoke('trolly:comfy:after-dark', payload),
   },
   mcp: {
     list: () => ipcRenderer.invoke('trolly:mcp:list'),
@@ -82,31 +77,8 @@ contextBridge.exposeInMainWorld('trolly', {
     status: () => ipcRenderer.invoke('trolly:hermes:status'),
     review: (packet) => ipcRenderer.invoke('trolly:hermes:review', packet),
   },
-  mode: {
-    state: () => ipcRenderer.invoke('trolly:mode:state'),
-    setAdult: (enabled) => ipcRenderer.invoke('trolly:mode:adult', enabled),
-    clean: () => ipcRenderer.invoke('trolly:mode:clean'),
-    acknowledgeClean: (epoch) => ipcRenderer.invoke('trolly:mode:clean-ack', epoch),
-    onChanged: (cb) => {
-      const listener = (_e, state) => cb(state);
-      ipcRenderer.on('trolly:mode:changed', listener);
-      return () => ipcRenderer.removeListener('trolly:mode:changed', listener);
-    },
-  },
   glance: {
     toggle: () => ipcRenderer.invoke('trolly:glance:toggle'),
-  },
-  vault: {
-    status: () => ipcRenderer.invoke('trolly:vault:status'),
-    lock: () => ipcRenderer.invoke('trolly:vault:lock'),
-    setPassword: (password) => ipcRenderer.invoke('trolly:vault:set', password),
-    unlock: (password, confirmMigration) => ipcRenderer.invoke('trolly:vault:unlock', password, confirmMigration),
-    changePassword: (current, next, confirmMigration) => ipcRenderer.invoke('trolly:vault:change', current, next, confirmMigration),
-    reset: (password) => ipcRenderer.invoke('trolly:vault:reset', password),
-    list: () => ipcRenderer.invoke('trolly:vault:list'),
-    add: (payload) => ipcRenderer.invoke('trolly:vault:add', payload),
-    read: (name) => ipcRenderer.invoke('trolly:vault:read', name),
-    remove: (name) => ipcRenderer.invoke('trolly:vault:remove', name),
   },
   paths: () => ipcRenderer.invoke('trolly:paths'),
 });

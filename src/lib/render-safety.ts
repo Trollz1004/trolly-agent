@@ -1,5 +1,5 @@
 /** The local vision inspector's verdict. Anything ambiguous fails closed. */
-export interface AfterDarkSafetyVerdict {
+export interface RenderSafetyVerdict {
   safe: boolean;
   /** Short factual reason from the inspector. Recorded in the quarantine log. */
   reason: string;
@@ -11,7 +11,7 @@ export interface AfterDarkSafetyVerdict {
  * The reason is kept so a flagged render can be logged and the text-only alert
  * can say WHY something was flagged without ever carrying the image.
  */
-export function parseAfterDarkSafetyVerdict(answer: string): AfterDarkSafetyVerdict {
+export function parseRenderSafetyVerdict(answer: string): RenderSafetyVerdict {
   const text = String(answer ?? '').trim();
   if (!text) throw new Error('Local safety inspection returned no verdict.');
   try {
